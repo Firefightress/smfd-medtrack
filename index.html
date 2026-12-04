@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -379,10 +380,26 @@
 
     function normalizeDetectedDate(rawDate) {
       if (!rawDate) return '';
+      const monthMap = {
+        jan: '01', january: '01',
+        feb: '02', february: '02',
+        mar: '03', march: '03',
+        apr: '04', april: '04',
+        may: '05',
+        jun: '06', june: '06',
+        jul: '07', july: '07',
+        aug: '08', august: '08',
+        sep: '09', sept: '09', september: '09',
+        oct: '10', october: '10',
+        nov: '11', november: '11',
+        dec: '12', december: '12',
+      };
+
       const iso = rawDate.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
       if (iso) {
         return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
       }
+
       const us = rawDate.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2}|\d{2})\b/);
       if (us) {
         const mm = us[1].padStart(2, '0');
@@ -390,11 +407,159 @@
         const yy = us[3].length === 2 ? `20${us[3]}` : us[3];
         return `${yy}-${mm}-${dd}`;
       }
+
+      // Handle year-month like "2026-DEC" or "2026/12"
+      const ymWord = rawDate.match(/\b(20\d{2})[-/\s]+([A-Za-z]{3,9})\b/);
+      if (ymWord) {
+        const mm = monthMap[ymWord[2].toLowerCase()];
+        if (mm) return `${ymWord[1]}-${mm}-01`;
+      }
+
+      // Handle month-year like "DEC-2026", "DEC 2026", or "12/2026"
+      const myWord = rawDate.match(/\b([A-Za-z]{3,9})[-/\s]+(20\d{2})\b/);
+      if (myWord) {
+        const mm = monthMap[myWord[1].toLowerCase()];
+        if (mm) return `${myWord[2]}-${mm}-01`;
+      }
+
       const my = rawDate.match(/\b(\d{1,2})\/(20\d{2})\b/);
       if (my) {
         return `${my[2]}-${my[1].padStart(2, '0')}-01`;
       }
       return '';
+    }
+
+    /**
+     * Extracts only clean Drug/Item + Dose and Expiration Date from OCR text,
+     * discarding storage temperatures, fine print, lot numbers, and OCR noise.
+     */
+    function extractKeyLabelInfo(ocrText) {
+      if (!ocrText || !ocrText.trim()) return [];
+
+      const cleanedText = ocrText.replace(/[|]/g, ' ');
+
+      // 1. Find expiration date anywhere in the label text
+      let expirationDate = '';
+      const expPatterns = [
+        /(?:exp(?:\.?|ires?|iration)?\s*(?:date)?\s*[:#-]?\s*)((?:20\d{2}[-/\s]+(?:[A-Za-z]{3,9}|\d{1,2})(?:[-/]\d{1,2})?|(?:[A-Za-z]{3,9}|\d{1,2})[-/\s]+20\d{2}|\d{1,2}[-/.]\d{1,2}[-/.](?:20\d{2}|\d{2})))/i,
+        /\b((?:20\d{2}[-/](?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[-/\s]+20\d{2}))\b/i,
+      ];
+
+      for (const pattern of expPatterns) {
+        const match = cleanedText.match(pattern);
+        if (match) {
+          const normalized = normalizeDetectedDate(match[1] || match[0]);
+          if (normalized) {
+            expirationDate = normalized;
+            break;
+          }
+        }
+      }
+
+      const lines = cleanedText
+        .split(/\r?\n/)
+        .map((l) => l.replace(/^[^A-Za-z0-9(]+|[^A-Za-z0-9)%]+$/g, '').trim())
+        .filter(Boolean);
+
+      const noisePattern =
+        /(\b(lot|ndc|store|room|temperature|refrigerated|freeze|do not|emergency treatment|opioid overdose|for use in|test nasal|spray device|contains|each device|distributed|plymouth|meeting|usa|ml|mg)\b\s*[:#-]?\s*(at|room|or|the|to|in|of)?\s*)?(\d+\s*°\s*[fc]|°\s*[fc]|10\s*-\s*f|77\s*°?f|2\s*°?c|25\s*°?c|lot\s*[a-z0-9-]+|ndc\s*[\d-]+|http|www\.|emergency treatment|opioid overdose|for use in the nose|do not test|do not freeze|store at room|distributed by)/i;
+
+      const knownMedNames = [
+        'narcan',
+        'naloxone',
+        'epinephrine',
+        'epipen',
+        'albuterol',
+        'adenosine',
+        'amiodarone',
+        'aspirin',
+        'atropine',
+        'dextrose',
+        'diphenhydramine',
+        'fentanyl',
+        'glucagon',
+        'glucose',
+        'ipratropium',
+        'ketorolac',
+        'lidocaine',
+        'midazolam',
+        'morphine',
+        'nitroglycerin',
+        'ondansetron',
+        'zofran',
+        'oxygen',
+        'i-gel',
+        'igel',
+        'tourniquet',
+        'gauze',
+      ];
+
+      const doseMatches = [];
+      const doseRegex = /\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|mEq|%|iu|units|fr|ga|french|gauge)\b(?:\s*\/\s*\d*(?:\.\d+)?\s*(?:ml|hr|kg))?/gi;
+
+      let primaryDrug = '';
+      let secondaryForm = '';
+
+      for (const line of lines) {
+        if (noisePattern.test(line)) continue;
+
+        const dMatches = line.match(doseRegex);
+        if (dMatches) {
+          doseMatches.push(...dMatches.map((d) => d.trim()));
+        }
+
+        const lower = line.toLowerCase();
+        const matchedKnown = knownMedNames.find((med) => lower.includes(med));
+        if (matchedKnown && !primaryDrug) {
+          // Keep clean drug name without trailing filler words
+          const cleanedDrug = line
+            .replace(/\b(emergency treatment.*|for use in.*|nasal spray.*)\b/gi, '')
+            .replace(/[^A-Za-z0-9\s-]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          primaryDrug = cleanedDrug || matchedKnown.toUpperCase();
+          continue;
+        }
+
+        // Capture concise form/route/size like "Nasal Spray" or "Size 4" if short and clean
+        const words = line.split(/\s+/);
+        if (
+          !secondaryForm &&
+          words.length >= 1 &&
+          words.length <= 4 &&
+          /^[A-Za-z0-9\s.-]+$/.test(line) &&
+          !/^(exp|lot|ndc)\b/i.test(line)
+        ) {
+          secondaryForm = line.trim();
+        }
+      }
+
+      if (!primaryDrug && doseMatches.length === 0 && !expirationDate) {
+        return [];
+      }
+
+      const doseSummary = Array.from(new Set(doseMatches)).join(' ');
+      const titleParts = [primaryDrug];
+      if (doseSummary && (!primaryDrug || !primaryDrug.toLowerCase().includes(doseSummary.toLowerCase()))) {
+        titleParts.push(doseSummary);
+      }
+      if (!primaryDrug && secondaryForm) {
+        titleParts.unshift(secondaryForm);
+      }
+
+      const finalName = titleParts.filter(Boolean).join(' ').trim() || 'Scanned Medication';
+
+      return [
+        {
+          id: `ocr-${Date.now()}`,
+          name: finalName,
+          qty: 1,
+          par: 1,
+          compartment: '',
+          expirationDate,
+          notes: '',
+        },
+      ];
     }
 
     function parseLines(text, defaultComp) {
@@ -1151,33 +1316,34 @@
           return;
         }
         setScanning(true);
-        setScanProgress('Reading label / supply list from photo...');
+        setScanProgress('Reading drug, dose & expiration date...');
         try {
           const result = await window.Tesseract.recognize(source, 'eng', {
             logger: (m) => {
               if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                setScanProgress(`Reading photo... ${Math.round(m.progress * 100)}%`);
+                setScanProgress(`Scanning label... ${Math.round(m.progress * 100)}%`);
               }
             },
           });
-          const extracted = (result?.data?.text || '')
-            .split(/\r?\n/)
-            .map((l) => l.trim())
-            .filter((l) => l.length >= 2)
-            .join('\n');
+          const rawOcr = result?.data?.text || '';
+          const extractedItems = extractKeyLabelInfo(rawOcr);
 
-          if (extracted) {
-            setText((prev) => (prev.trim() ? `${prev.trim()}\n${extracted}` : extracted));
-            const parsed = parseLines(extracted, targetComp);
-            if (parsed.length > 0) {
-              setDrafts(parsed);
-            }
-            setScanProgress('Text detected — check items below and tap Log Items.');
+          if (extractedItems.length > 0) {
+            const withComp = extractedItems.map((item) => ({
+              ...item,
+              compartment: targetComp,
+            }));
+            setDrafts(withComp);
+            const summaryLines = withComp
+              .map((i) => `${i.name}${i.expirationDate ? ` (Exp ${i.expirationDate})` : ''}`)
+              .join('\n');
+            setText(summaryLines);
+            setScanProgress('Found drug, dose & expiration — tap Log Item below.');
           } else {
-            setScanProgress('No clear text read — try a closer shot or enter the item name below.');
+            setScanProgress('Could not clearly read drug or expiration — type name, dose & exp below.');
           }
         } catch {
-          setScanProgress('Could not read text automatically — you can type the item info below.');
+          setScanProgress('Could not read text automatically — you can type the drug, dose & exp below.');
         } finally {
           setScanning(false);
         }
@@ -1264,13 +1430,13 @@
 
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">
-                Detected / Pasted Items (one per line, optional exp date)
+                Drug / Item &amp; Dose (one per line, optional exp date)
               </label>
               <textarea
-                rows={4}
+                rows={3}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={'(4) Mask Nebulizers Exp 2027-08-15\n(2) 18 GA IV Catheter\n(11) Narcan'}
+                placeholder={'Narcan 4mg Nasal Spray Exp 2026-12-01\nEpinephrine 0.3mg Exp 2027-05-01'}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
               />
               <button type="button" onClick={handleParse} className="mt-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700">
