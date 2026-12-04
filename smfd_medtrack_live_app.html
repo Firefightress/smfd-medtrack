@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMFD MedTrack — Signal Mountain Fire Rescue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+      margin: 0;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // ========================================================================
+    // INLINE SVG ICONS (No external icon bundler required for static hosting)
+    // ========================================================================
+    const Icon = ({ path, className = 'w-4 h-4' }) => (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        aria-hidden="true"
+      >
+        {path}
+      </svg>
+    );
+
+    const TruckIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+            <path d="M15 18H9" />
+            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+            <circle cx="17" cy="18" r="2" />
+            <circle cx="7" cy="18" r="2" />
+          </>
+        }
+      />
+    );
+
+    const WarehouseIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z" />
+            <path d="M6 18h12" />
+            <path d="M6 14h12" />
+            <rect width="12" height="12" x="6" y="10" />
+          </>
+        }
+      />
+    );
+
+    const PackageIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="m7.5 4.27 9 5.15" />
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </>
+        }
+      />
+    );
+
+    const PlusIcon = ({ className }) => (
+      <Icon className={className} path={<path d="M5 12h14M12 5v14" />} />
+    );
+
+    const MinusIcon = ({ className }) => (
+      <Icon className={className} path={<path d="M5 12h14" />} />
+    );
+
+    const SearchIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </>
+        }
+      />
+    );
+
+    const BellIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </>
+        }
+      />
+    );
+
+    const SettingsIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </>
+        }
+      />
+    );
+
+    const ShareIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
+            <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+          </>
+        }
+      />
+    );
+
+    const CloseIcon = ({ className }) => (
+      <Icon className={className} path={<path d="M18 6 6 18M6 6l12 12" />} />
+    );
+
+    const CopyIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </>
+        }
+      />
+    );
+
+    const MailIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <rect width="20" height="16" x="2" y="4" rx="2" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </>
+        }
+      />
+    );
+
+    const CalendarIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M8 2v4M16 2v4" />
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M3 10h18" />
+          </>
+        }
+      />
+    );
+
+    const ScanIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+            <line x1="7" x2="17" y1="12" y2="12" />
+          </>
+        }
+      />
+    );
+
+    const EditIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M12 20h9" />
+            <path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.837a.5.5 0 0 1-.62-.62l.837-2.872a2 2 0 0 1 .506-.854z" />
+          </>
+        }
+      />
+    );
+
+    const TrashIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M3 6h18" />
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+          </>
+        }
+      />
+    );
+
+    const ClockIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </>
+        }
+      />
+    );
+
+    // ========================================================================
+    // BRAND LOGO
+    // ========================================================================
+    function SmfdMedTrackLogo({ className = 'w-11 h-11' }) {
+      return (
+        <div className="relative flex items-center gap-2.5 select-none">
+          <svg
+            viewBox="0 0 120 124"
+            className={`${className} shrink-0`}
+            role="img"
+            aria-label="Signal Mountain Fire Rescue - SMFD MedTrack Emblem"
+          >
+            <defs>
+              <linearGradient id="smfdNavy" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#0f2342" />
+                <stop offset="100%" stopColor="#071124" />
+              </linearGradient>
+              <linearGradient id="smfdCrimson" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#ef4444" />
+                <stop offset="100%" stopColor="#991b1b" />
+              </linearGradient>
+              <linearGradient id="smfdMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#f1f5f9" />
+                <stop offset="50%" stopColor="#cbd5e1" />
+                <stop offset="100%" stopColor="#64748b" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M36 8 L84 8 L68 38 L92 14 L112 34 L88 58 L112 82 L92 102 L68 78 L84 102 L36 102 L52 78 L28 102 L8 82 L32 58 L8 34 L28 14 L52 38 Z"
+              fill="url(#smfdNavy)"
+              stroke="url(#smfdCrimson)"
+              strokeWidth="4"
+              strokeLinejoin="round"
+            />
+            <circle cx="60" cy="56" r="26" fill="url(#smfdCrimson)" stroke="#f8fafc" strokeWidth="2.5" />
+            <circle cx="60" cy="56" r="19" fill="url(#smfdNavy)" stroke="#dc2626" strokeWidth="1.5" />
+            <circle cx="60" cy="56" r="13.5" fill="#dc2626" />
+            <polygon points="60,44.5 61.6,48 65.4,48.4 62.6,51 63.3,54.8 60,52.9 56.7,54.8 57.4,51 54.6,48.4 58.4,48" fill="#ffffff" />
+            <polygon points="53,57.5 54.6,61 58.4,61.4 55.6,64 56.3,67.8 53,65.9 49.7,67.8 50.4,64 47.6,61.4 51.4,61" fill="#ffffff" />
+            <polygon points="67,57.5 68.6,61 72.4,61.4 69.6,64 70.3,67.8 67,65.9 63.7,67.8 64.4,64 61.6,61.4 65.4,61" fill="#ffffff" />
+            <text x="60" y="21" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="900">SIGNAL MTN</text>
+            <text x="60" y="94" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="900">EST. 1919</text>
+            <path
+              d="M10 99 Q60 93 110 99 L107 118 Q60 113 13 118 Z"
+              fill="url(#smfdMetal)"
+              stroke="#1e293b"
+              strokeWidth="2"
+            />
+            <polyline
+              points="22,108 31,108 35,102 39,114 43,108 81,108 85,103 89,113 93,108 99,108"
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth="1.6"
+            />
+            <text x="60" y="110.5" textAnchor="middle" fill="#0f172a" fontSize="7.5" fontWeight="900" fontStyle="italic">
+              MedTrack
+            </text>
+          </svg>
+          <div className="leading-tight">
+            <div className="text-base sm:text-lg font-black tracking-tight text-white">
+              SMFD <span className="text-red-500 italic">MedTrack</span>
+            </div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Signal Mtn Fire Rescue • Est. 1919
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // DATA & HELPERS
+    // ========================================================================
+    const APPARATUS_LIST = [
+      { id: 'E1', name: 'Engine 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
+      { id: 'E2', name: 'Engine 2', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
+      { id: 'L1', name: 'Ladder 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
+      { id: 'Squad 1', name: 'Squad 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
+      { id: 'Stn 1 Supply', name: 'Station 1 Supply', type: 'closet', compartments: ['All Stock', 'Medications', 'Airway & Trauma', 'General Stock'] },
+      { id: 'Stn 2 Supply', name: 'Station 2 Supply', type: 'closet', compartments: ['All Stock', 'Medications', 'Airway & Trauma', 'General Stock'] },
+    ];
+
+    const DEFAULT_SETTINGS = {
+      departmentName: 'Signal Mountain Fire Rescue',
+      supplyOfficerEmail: 'supply@signalmountainfire.org',
+      warningDays: 30,
+      shiftName: 'A Shift',
+    };
+
+    const addDaysISO = (days) => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    };
+
+    const INITIAL_INVENTORY = [
+      { id: '1', apparatus: 'E1', compartment: 'Medical Bag', name: 'Epinephrine 0.3mg Auto-Injector', qty: 2, par: 2, expirationDate: addDaysISO(-4), notes: '' },
+      { id: '2', apparatus: 'E1', compartment: 'Medical Bag', name: 'Narcan 4mg Nasal Spray', qty: 4, par: 4, expirationDate: addDaysISO(16), notes: '' },
+      { id: '3', apparatus: 'E1', compartment: 'Airway Bag', name: 'i-gel Supraglottic Airway (Size 4)', qty: 2, par: 2, expirationDate: '', notes: 'Date pending' },
+      { id: '4', apparatus: 'E2', compartment: 'Medical Bag', name: '4x4 Sterile Gauze', qty: 5, par: 8, expirationDate: addDaysISO(180), notes: '' },
+      { id: '5', apparatus: 'L1', compartment: 'Medical Bag', name: 'CAT Tourniquet', qty: 2, par: 2, expirationDate: '', notes: '' },
+      { id: '6', apparatus: 'Squad 1', compartment: 'Medical Bag', name: '0.9% Sodium Chloride 500mL', qty: 3, par: 4, expirationDate: addDaysISO(22), notes: '' },
+      { id: '7', apparatus: 'Stn 1 Supply', compartment: 'Medications', name: 'Oral Glucose 15g Tube', qty: 6, par: 6, expirationDate: addDaysISO(120), notes: '' },
+      { id: '8', apparatus: 'Stn 2 Supply', compartment: 'General Stock', name: 'Adult C-Collar', qty: 4, par: 4, expirationDate: '', notes: '' },
+    ];
+
+    function getDaysUntil(expDate) {
+      if (!expDate) return null;
+      const [y, m, d] = expDate.split('-').map(Number);
+      if (!y || !m || !d) return null;
+      const expUtc = Date.UTC(y, m - 1, d);
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((expUtc - todayUtc) / 86400000);
+    }
+
+    function getExpStatus(expDate, warningDays = 30) {
+      const days = getDaysUntil(expDate);
+      if (days === null) return 'pending';
+      if (days < 0) return 'expired';
+      if (days <= warningDays) return 'expiring';
+      return 'ok';
+    }
+
+    function getBadge(expDate, warningDays = 30) {
+      const days = getDaysUntil(expDate);
+      if (days === null) return { label: 'NO EXP DATE', status: 'pending' };
+      if (days < 0) return { label: `EXPIRED (${Math.abs(days)}d ago)`, status: 'expired' };
+      if (days === 0) return { label: 'EXPIRES TODAY', status: 'expiring' };
+      if (days <= warningDays) return { label: `EXP IN ${days}d`, status: 'expiring' };
+      return { label: `EXP ${expDate}`, status: 'ok' };
+    }
+
+    function parseLines(text, defaultComp) {
+      return text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((line, i) => {
+          const clean = line.replace(/^[-•*]+\s*/, '');
+          const leadingParen = clean.match(/^\(\s*(\d+)\s*\)\s*(.+)$/);
+          const prefixNum = clean.match(/^(\d+)\s*(?:x|\)|:|-)?\s+(.+)$/i);
+          let qty = 1;
+          let name = clean;
+          if (leadingParen) {
+            qty = Math.max(1, parseInt(leadingParen[1], 10) || 1);
+            name = leadingParen[2].trim();
+          } else if (prefixNum && !/^\d+\s*(?:mg|ml|ga|g|inch|")\b/i.test(clean)) {
+            qty = Math.max(1, parseInt(prefixNum[1], 10) || 1);
+            name = prefixNum[2].trim();
+          }
+          return {
+            id: `draft-${Date.now()}-${i}`,
+            name,
+            qty,
+            par: qty,
+            compartment: defaultComp,
+            expirationDate: '',
+            notes: '',
+          };
+        });
+    }
+
+    function exportICS(items, warningDays = 30) {
+      const dated = items.filter((i) => i.expirationDate);
+      if (!dated.length) return false;
+
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const events = dated.map((item, idx) => {
+        const start = item.expirationDate.replace(/-/g, '');
+        const [y, m, d] = item.expirationDate.split('-').map(Number);
+        const end = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().split('T')[0].replace(/-/g, '');
+        const summary = `[SMFD Exp] ${item.apparatus} (${item.compartment}): ${item.name}`;
+        return [
+          'BEGIN:VEVENT',
+          `UID:smfd-${item.id}-${idx}@signalmountainfire.org`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;VALUE=DATE:${start}`,
+          `DTEND;VALUE=DATE:${end}`,
+          `SUMMARY:${summary.replace(/,/g, '\\,')}`,
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${summary.replace(/,/g, '\\,')}`,
+          `TRIGGER:-P${warningDays}D`,
+          'END:VALARM',
+          'END:VEVENT',
+        ].join('\r\n');
+      });
+
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Signal Mountain Fire Rescue//SMFD MedTrack//EN',
+        ...events,
+        'END:VCALENDAR',
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SMFD-MedTrack-Expirations-${new Date().toISOString().split('T')[0]}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return true;
+    }
+
+    // ========================================================================
+    // MAIN APP
+    // ========================================================================
+    function App() {
+      const [items, setItems] = useState(() => {
+        try {
+          const saved = localStorage.getItem('smfd_medtrack_live_items_v1');
+          return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
+        } catch {
+          return INITIAL_INVENTORY;
+        }
+      });
+
+      const [settings, setSettings] = useState(() => {
+        try {
+          const saved = localStorage.getItem('smfd_medtrack_live_settings_v1');
+          return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+        } catch {
+          return DEFAULT_SETTINGS;
+        }
+      });
+
+      const [apparatus, setApparatus] = useState('E1');
+      const [compartment, setCompartment] = useState('Medical Bag');
+      const [filter, setFilter] = useState('all');
+      const [search, setSearch] = useState('');
+      const [toast, setToast] = useState('');
+
+      const [showAdd, setShowAdd] = useState(false);
+      const [editing, setEditing] = useState(null);
+      const [restocking, setRestocking] = useState(null);
+      const [showScan, setShowScan] = useState(false);
+      const [showOfficer, setShowOfficer] = useState(false);
+      const [showSettings, setShowSettings] = useState(false);
+      const [showShare, setShowShare] = useState(false);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('smfd_medtrack_live_items_v1', JSON.stringify(items));
+        } catch {}
+      }, [items]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('smfd_medtrack_live_settings_v1', JSON.stringify(settings));
+        } catch {}
+      }, [settings]);
+
+      useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(''), 2800);
+        return () => clearTimeout(t);
+      }, [toast]);
+
+      const currentApp = APPARATUS_LIST.find((a) => a.id === apparatus) || APPARATUS_LIST[0];
+
+      useEffect(() => {
+        if (!currentApp.compartments.includes(compartment)) {
+          setCompartment(currentApp.compartments[0]);
+        }
+      }, [currentApp, compartment]);
+
+      const counts = useMemo(() => {
+        let expired = 0;
+        let expiring = 0;
+        let pending = 0;
+        let low = 0;
+        for (const item of items) {
+          const st = getExpStatus(item.expirationDate, settings.warningDays);
+          if (st === 'expired') expired++;
+          else if (st === 'expiring') expiring++;
+          else if (st === 'pending') pending++;
+          if (item.qty < item.par) low++;
+        }
+        return { expired, expiring, pending, low, alerts: expired + expiring + low };
+      }, [items, settings.warningDays]);
+
+      const visibleItems = useMemo(() => {
+        return items.filter((item) => {
+          if (item.apparatus !== apparatus) return false;
+          if (currentApp.type === 'apparatus' || compartment !== 'All Stock') {
+            if (item.compartment !== compartment) return false;
+          }
+          const st = getExpStatus(item.expirationDate, settings.warningDays);
+          const isLow = item.qty < item.par;
+          if (filter === 'expired' && st !== 'expired') return false;
+          if (filter === 'expiring' && st !== 'expiring') return false;
+          if (filter === 'pending' && st !== 'pending') return false;
+          if (filter === 'low' && !isLow) return false;
+          if (filter === 'alerts' && st !== 'expired' && st !== 'expiring' && !isLow) return false;
+          if (search.trim() && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
+          return true;
+        });
+      }, [items, apparatus, currentApp, compartment, filter, search, settings.warningDays]);
+
+      const adjustQty = (id, delta) => {
+        setItems((prev) =>
+          prev.map((it) => (it.id === id ? { ...it, qty: Math.max(0, it.qty + delta) } : it))
+        );
+      };
+
+      const saveItem = (data) => {
+        if (!data.name.trim()) return;
+        if (editing) {
+          setItems((prev) =>
+            prev.map((it) =>
+              it.id === editing.id
+                ? {
+                    ...it,
+                    ...data,
+                    name: data.name.trim(),
+                    qty: Math.max(0, Number(data.qty) || 0),
+                    par: Math.max(1, Number(data.par) || 1),
+                  }
+                : it
+            )
+          );
+          setEditing(null);
+          setShowAdd(false);
+          setToast(`Updated ${data.name.trim()}`);
+          return;
+        }
+        setItems((prev) => [
+          {
+            id: `item-${Date.now()}`,
+            apparatus: data.apparatus || apparatus,
+            compartment: data.compartment || compartment,
+            name: data.name.trim(),
+            qty: Math.max(0, Number(data.qty) || 0),
+            par: Math.max(1, Number(data.par) || 1),
+            expirationDate: data.expirationDate || '',
+            notes: (data.notes || '').trim(),
+          },
+          ...prev,
+        ]);
+        setShowAdd(false);
+        setToast(`Added ${data.name.trim()}`);
+      };
+
+      const deleteItem = (id, name) => {
+        setItems((prev) => prev.filter((it) => it.id !== id));
+        setEditing(null);
+        setShowAdd(false);
+        setToast(`Removed ${name}`);
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-950 text-slate-100 pb-24">
+          <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
+            <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+              <SmfdMedTrackLogo />
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowOfficer(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-red-600 hover:bg-red-500 text-white"
+                >
+                  <BellIcon className="w-4 h-4" />
+                  <span>Supply Alert</span>
+                  {counts.alerts > 0 && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-black rounded-full bg-white text-red-700">
+                      {counts.alerts}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShare(true)}
+                  aria-label="Share link"
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700"
+                >
+                  <ShareIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(true)}
+                  aria-label="Settings"
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+                >
+                  <SettingsIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {toast && (
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-2xl">
+              {toast}
+            </div>
+          )}
+
+          <section className="bg-slate-900/60 border-b border-slate-800 px-3 sm:px-5 py-3">
+            <div className="max-w-5xl mx-auto space-y-3">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {APPARATUS_LIST.map((app) => {
+                  const active = app.id === apparatus;
+                  const appItems = items.filter((i) => i.apparatus === app.id);
+                  const hasExp = appItems.some((i) => getExpStatus(i.expirationDate, settings.warningDays) === 'expired');
+                  const hasSoon = appItems.some((i) => getExpStatus(i.expirationDate, settings.warningDays) === 'expiring');
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => setApparatus(app.id)}
+                      className={`p-2.5 rounded-xl border text-left transition ${
+                        active
+                          ? 'bg-red-600/20 border-red-500 text-white'
+                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        {app.type === 'closet' ? (
+                          <WarehouseIcon className="w-4 h-4 text-red-400" />
+                        ) : (
+                          <TruckIcon className="w-4 h-4 text-red-400" />
+                        )}
+                        {(hasExp || hasSoon) && (
+                          <span className={`w-2.5 h-2.5 rounded-full ${hasExp ? 'bg-red-500' : 'bg-amber-400'}`} />
+                        )}
+                      </div>
+                      <div className="text-xs sm:text-sm font-extrabold truncate">{app.id}</div>
+                      <div className="text-[10px] text-slate-400">{appItems.length} items</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                {currentApp.compartments.map((comp) => (
+                  <button
+                    key={comp}
+                    type="button"
+                    onClick={() => setCompartment(comp)}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap border ${
+                      compartment === comp
+                        ? 'bg-white text-slate-950 border-white'
+                        : 'bg-slate-900 text-slate-300 border-slate-800'
+                    }`}
+                  >
+                    {comp}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="px-3 sm:px-5 pt-3.5 pb-2">
+            <div className="max-w-5xl mx-auto space-y-2.5">
+              <div className="relative">
+                <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={`Search ${currentApp.name} — ${compartment}...`}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'alerts', label: `Alerts (${counts.alerts})` },
+                  { id: 'expired', label: `Expired (${counts.expired})` },
+                  { id: 'expiring', label: `≤${settings.warningDays}d (${counts.expiring})` },
+                  { id: 'pending', label: `Needs Exp Date (${counts.pending})` },
+                  { id: 'low', label: `Low Par (${counts.low})` },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border ${
+                      filter === f.id
+                        ? 'bg-red-600 text-white border-red-500'
+                        : 'bg-slate-900 text-slate-300 border-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <main className="px-3 sm:px-5 py-2">
+            <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
+              {visibleItems.length === 0 ? (
+                <div className="col-span-full rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 p-8 text-center space-y-3">
+                  <PackageIcon className="w-9 h-9 text-slate-600 mx-auto" />
+                  <div className="text-sm font-bold text-slate-300">No supplies in this view</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditing(null);
+                      setShowAdd(true);
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 text-white"
+                  >
+                    + Add Supply Item
+                  </button>
+                </div>
+              ) : (
+                visibleItems.map((item) => {
+                  const badge = getBadge(item.expirationDate, settings.warningDays);
+                  const isLow = item.qty < item.par;
+                  const badgeStyle =
+                    badge.status === 'expired'
+                      ? 'bg-red-600 text-white'
+                      : badge.status === 'expiring'
+                        ? 'bg-amber-500 text-slate-950'
+                        : badge.status === 'pending'
+                          ? 'bg-sky-950 text-sky-300 border border-sky-700/60'
+                          : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60';
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 sm:p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm sm:text-base font-extrabold text-white">{item.name}</h3>
+                            {item.notes && <p className="text-xs text-slate-400">{item.notes}</p>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing(item);
+                              setShowAdd(true);
+                            }}
+                            aria-label={`Edit ${item.name}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                          >
+                            <EditIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setRestocking(item)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black ${badgeStyle}`}
+                          >
+                            <ClockIcon className="w-3 h-3" />
+                            <span>{badge.label}</span>
+                          </button>
+                          {isLow && (
+                            <span className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-orange-500/20 text-orange-300 border border-orange-500/40">
+                              LOW PAR
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => adjustQty(item.id, -1)}
+                            aria-label="Decrease quantity"
+                            className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white border border-slate-700"
+                          >
+                            <MinusIcon className="w-4 h-4" />
+                          </button>
+                          <span className={`text-base font-black min-w-[66px] text-center ${isLow ? 'text-orange-400' : 'text-white'}`}>
+                            {item.qty} <span className="text-xs font-semibold text-slate-400">/ {item.par}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => adjustQty(item.id, 1)}
+                            aria-label="Increase quantity"
+                            className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white border border-slate-700"
+                          >
+                            <PlusIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setRestocking(item)}
+                          className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                        >
+                          {badge.status === 'pending' ? 'Set Exp Date' : 'Restock / Exp'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </main>
+
+          <nav className="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-3 py-2.5">
+            <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowScan(true)}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+              >
+                <ScanIcon className="w-4 h-4 text-sky-400" />
+                <span>Paste / Scan List</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setShowAdd(true);
+                }}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-red-600 hover:bg-red-500 text-white"
+              >
+                <PlusIcon className="w-4 h-4" />
+                <span>Add Supply Item</span>
+              </button>
+            </div>
+          </nav>
+
+          {showAdd && (
+            <ItemModal
+              initial={editing}
+              defaultApparatus={apparatus}
+              defaultCompartment={compartment}
+              onClose={() => {
+                setShowAdd(false);
+                setEditing(null);
+              }}
+              onSave={saveItem}
+              onDelete={deleteItem}
+            />
+          )}
+
+          {restocking && (
+            <RestockModal
+              item={restocking}
+              onClose={() => setRestocking(null)}
+              onConfirm={(id, qty, expirationDate) => {
+                setItems((prev) =>
+                  prev.map((it) =>
+                    it.id === id ? { ...it, qty: Math.max(0, Number(qty) || 0), expirationDate } : it
+                  )
+                );
+                setRestocking(null);
+                setToast('Updated stock & expiration');
+              }}
+            />
+          )}
+
+          {showScan && (
+            <ScanModal
+              defaultApparatus={apparatus}
+              defaultCompartment={compartment}
+              onClose={() => setShowScan(false)}
+              onImport={(newItems, targetApp) => {
+                setItems((prev) => [...newItems, ...prev]);
+                setApparatus(targetApp);
+                setShowScan(false);
+                setToast(`Imported ${newItems.length} items into ${targetApp}`);
+              }}
+            />
+          )}
+
+          {showOfficer && (
+            <OfficerModal
+              items={items}
+              settings={settings}
+              onUpdateEmail={(email) => setSettings((prev) => ({ ...prev, supplyOfficerEmail: email }))}
+              onClose={() => setShowOfficer(false)}
+              onToast={setToast}
+            />
+          )}
+
+          {showSettings && (
+            <SettingsModal
+              settings={settings}
+              onSave={(next) => {
+                setSettings(next);
+                setShowSettings(false);
+                setToast('Settings saved');
+              }}
+              onClear={() => {
+                setItems([]);
+                setShowSettings(false);
+                setToast('Cleared all inventory');
+              }}
+              onRestore={() => {
+                setItems(INITIAL_INVENTORY);
+                setShowSettings(false);
+                setToast('Restored sample items');
+              }}
+              onClose={() => setShowSettings(false)}
+            />
+          )}
+
+          {showShare && (
+            <ShareModal
+              onClose={() => setShowShare(false)}
+              onToast={setToast}
+            />
+          )}
+        </div>
+      );
+    }
+
+    function ItemModal({ initial, defaultApparatus, defaultCompartment, onClose, onSave, onDelete }) {
+      const [app, setApp] = useState(initial?.apparatus || defaultApparatus);
+      const appObj = APPARATUS_LIST.find((a) => a.id === app) || APPARATUS_LIST[0];
+      const [comp, setComp] = useState(
+        initial?.compartment ||
+          (appObj.compartments.includes(defaultCompartment) ? defaultCompartment : appObj.compartments[0])
+      );
+      const [name, setName] = useState(initial?.name || '');
+      const [qty, setQty] = useState(initial?.qty ?? 1);
+      const [par, setPar] = useState(initial?.par ?? 1);
+      const [expirationDate, setExpirationDate] = useState(initial?.expirationDate || '');
+      const [notes, setNotes] = useState(initial?.notes || '');
+
+      useEffect(() => {
+        const nextObj = APPARATUS_LIST.find((a) => a.id === app) || APPARATUS_LIST[0];
+        if (!nextObj.compartments.includes(comp)) setComp(nextObj.compartments[0]);
+      }, [app, comp]);
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">{initial ? 'Edit Item' : 'Add Supply Item'}</h3>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSave({ apparatus: app, compartment: comp, name, qty, par, expirationDate, notes });
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Rig / Closet</label>
+                  <select value={app} onChange={(e) => setApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                    {APPARATUS_LIST.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Bag / Section</label>
+                  <select value={comp} onChange={(e) => setComp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                    {appObj.compartments.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Item Name</label>
+                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., i-Gel Size 4, Narcan" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Current Qty</label>
+                  <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Par Level</label>
+                  <input type="number" min="1" value={par} onChange={(e) => setPar(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Expiration Date (Optional)</label>
+                <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Notes (Optional)</label>
+                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div className="flex items-center justify-between pt-2">
+                {initial ? (
+                  <button type="button" onClick={() => onDelete(initial.id, initial.name)} className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-red-950 text-red-300 border border-red-800">
+                    <TrashIcon className="w-4 h-4" />
+                    <span>Delete</span>
+                  </button>
+                ) : <div />}
+                <div className="flex gap-2">
+                  <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
+                  <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 text-white">Save</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function RestockModal({ item, onClose, onConfirm }) {
+      const [qty, setQty] = useState(item.par);
+      const [exp, setExp] = useState(item.expirationDate || '');
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-black text-white">Restock / Expiration</h3>
+                <p className="text-xs text-slate-400">{item.name}</p>
+              </div>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); onConfirm(item.id, qty, exp); }} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Quantity (Par: {item.par})</label>
+                <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Expiration Date</label>
+                <input type="date" value={exp} onChange={(e) => setExp(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
+                <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white">Confirm</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function ScanModal({ defaultApparatus, defaultCompartment, onClose, onImport }) {
+      const [targetApp, setTargetApp] = useState(defaultApparatus);
+      const [text, setText] = useState('');
+      const [drafts, setDrafts] = useState([]);
+
+      const handleParse = () => {
+        const comp = targetApp.includes('Supply') ? 'General Stock' : defaultCompartment;
+        setDrafts(parseLines(text, comp));
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Paste Supply List</h3>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Target Rig / Supply Closet</label>
+              <select value={targetApp} onChange={(e) => setTargetApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                {APPARATUS_LIST.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Items (one per line)</label>
+              <textarea
+                rows={5}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={'(4) Mask Nebulizers\n(2) 18 GA IV Catheter\n(11) Narcan'}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+              />
+              <button type="button" onClick={handleParse} className="mt-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white">
+                Parse Lines
+              </button>
+            </div>
+            {drafts.length > 0 && (
+              <div className="space-y-2">
+                {drafts.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
+                    <span className="font-bold text-white">{d.name}</span>
+                    <span className="text-slate-400">Qty: {d.qty}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
+              <button
+                type="button"
+                disabled={!drafts.length}
+                onClick={() =>
+                  onImport(
+                    drafts.map((d) => ({
+                      id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      apparatus: targetApp,
+                      compartment: d.compartment,
+                      name: d.name,
+                      qty: d.qty,
+                      par: d.par,
+                      expirationDate: '',
+                      notes: '',
+                    })),
+                    targetApp
+                  )
+                }
+                className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white"
+              >
+                Import {drafts.length || ''} Items
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function OfficerModal({ items, settings, onUpdateEmail, onClose, onToast }) {
+      const [email, setEmail] = useState(settings.supplyOfficerEmail || '');
+      const alerts = items.filter(
+        (i) => ['expired', 'expiring'].includes(getExpStatus(i.expirationDate, settings.warningDays)) || i.qty < i.par
+      );
+      const summary = alerts.length
+        ? alerts
+            .map((i) => `• [${i.apparatus} - ${i.compartment}] ${i.name} — Qty ${i.qty}/${i.par}${i.expirationDate ? ` (Exp: ${i.expirationDate})` : ''}`)
+            .join('\n')
+        : 'All tracked supplies are currently within par and expiration thresholds.';
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Supply Officer Report</h3>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Supply Officer Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  onUpdateEmail(e.target.value);
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+              />
+            </div>
+            <pre className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap max-h-48 overflow-y-auto">
+              {summary}
+            </pre>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = exportICS(items, settings.warningDays);
+                  onToast(ok ? 'Downloaded .ICS calendar file' : 'No expiration dates set yet');
+                }}
+                className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+              >
+                <CalendarIcon className="w-4 h-4 text-amber-400" />
+                <span>Calendar (.ICS)</span>
+              </button>
+              <a
+                href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('SMFD MedTrack Supply Alert')}&body=${encodeURIComponent(summary)}`}
+                className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 text-white"
+              >
+                <MailIcon className="w-4 h-4" />
+                <span>Send Email</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function SettingsModal({ settings, onSave, onClear, onRestore, onClose }) {
+      const [draft, setDraft] = useState(settings);
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Settings</h3>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); onSave({ ...draft, warningDays: Math.max(1, Number(draft.warningDays) || 30) }); }} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Warning Window (Days)</label>
+                <input type="number" min="1" value={draft.warningDays} onChange={(e) => setDraft({ ...draft, warningDays: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Supply Officer Email</label>
+                <input type="email" value={draft.supplyOfficerEmail} onChange={(e) => setDraft({ ...draft, supplyOfficerEmail: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onClick={onClear} className="px-3 py-2 rounded-xl text-xs font-bold bg-red-950 text-red-300 border border-red-800">Clear All Items</button>
+                <button type="button" onClick={onRestore} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">Restore Sample Data</button>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
+                <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 text-white">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function ShareModal({ onClose, onToast }) {
+      const currentUrl = typeof window !== 'undefined' && window.location.href && window.location.href.startsWith('http')
+        ? window.location.href
+        : 'https://smfdmedtrack.netlify.app';
+
+      const handleCopy = () => {
+        try {
+          const temp = document.createElement('input');
+          temp.value = currentUrl;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+          onToast('Copied live app link');
+        } catch {
+          onToast('Copy link from address bar');
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Share SMFD MedTrack</h3>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Send this link to your crews so they can open it in Safari on their iPhone and tap <strong>Share &gt; Add to Home Screen</strong>:
+            </p>
+            <div className="flex items-center gap-2">
+              <input readOnly value={currentUrl} className="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200" />
+              <button type="button" onClick={handleCopy} className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white">
+                <CopyIcon className="w-4 h-4" />
+                <span>Copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
