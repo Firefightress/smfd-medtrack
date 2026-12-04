@@ -11,6 +11,7 @@
   <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -194,16 +195,13 @@
       />
     );
 
-    const ScanIcon = ({ className }) => (
+    const CameraIcon = ({ className }) => (
       <Icon
         className={className}
         path={
           <>
-            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-            <line x1="7" x2="17" y1="12" y2="12" />
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+            <circle cx="12" cy="13" r="3" />
           </>
         }
       />
@@ -379,34 +377,80 @@
       return { label: `EXP ${expDate}`, status: 'ok' };
     }
 
+    function normalizeDetectedDate(rawDate) {
+      if (!rawDate) return '';
+      const iso = rawDate.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+      if (iso) {
+        return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+      }
+      const us = rawDate.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2}|\d{2})\b/);
+      if (us) {
+        const mm = us[1].padStart(2, '0');
+        const dd = us[2].padStart(2, '0');
+        const yy = us[3].length === 2 ? `20${us[3]}` : us[3];
+        return `${yy}-${mm}-${dd}`;
+      }
+      const my = rawDate.match(/\b(\d{1,2})\/(20\d{2})\b/);
+      if (my) {
+        return `${my[2]}-${my[1].padStart(2, '0')}-01`;
+      }
+      return '';
+    }
+
     function parseLines(text, defaultComp) {
       return text
         .split(/\r?\n/)
         .map((l) => l.trim())
-        .filter(Boolean)
+        .filter((l) => l.length > 1)
         .map((line, i) => {
-          const clean = line.replace(/^[-•*]+\s*/, '');
+          let clean = line.replace(/^[-•*|~]+\s*/, '').trim();
+
+          // Extract expiration date if present on the line
+          let expirationDate = '';
+          const dateMatch = clean.match(
+            /(?:exp(?:\.?|ires?|iration)?\s*:?\s*)?(\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:20\d{2}|\d{2})|\d{1,2}\/20\d{2})\b)/i
+          );
+          if (dateMatch) {
+            const normalized = normalizeDetectedDate(dateMatch[1]);
+            if (normalized) {
+              expirationDate = normalized;
+              clean = clean.replace(dateMatch[0], '').replace(/\bexp\.?\b:?/gi, '').trim();
+            }
+          }
+
           const leadingParen = clean.match(/^\(\s*(\d+)\s*\)\s*(.+)$/);
           const prefixNum = clean.match(/^(\d+)\s*(?:x|\)|:|-)?\s+(.+)$/i);
+          const trailingQty = clean.match(/^(.+?)\s*(?:\(\s*(\d+)\s*\)|x\s*(\d+)|[-:]\s*(\d+))$/i);
+
           let qty = 1;
           let name = clean;
+
           if (leadingParen) {
             qty = Math.max(1, parseInt(leadingParen[1], 10) || 1);
             name = leadingParen[2].trim();
           } else if (prefixNum && !/^\d+\s*(?:mg|ml|ga|g|inch|")\b/i.test(clean)) {
             qty = Math.max(1, parseInt(prefixNum[1], 10) || 1);
             name = prefixNum[2].trim();
+          } else if (trailingQty) {
+            const numStr = trailingQty[2] || trailingQty[3] || trailingQty[4];
+            qty = Math.max(1, parseInt(numStr, 10) || 1);
+            name = trailingQty[1].trim();
           }
+
+          name = name.replace(/^[-:,.\s]+|[-:,.\s]+$/g, '').trim();
+          if (!name) return null;
+
           return {
-            id: `draft-${Date.now()}-${i}`,
+            id: `draft-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
             name,
             qty,
             par: qty,
             compartment: defaultComp,
-            expirationDate: '',
+            expirationDate,
             notes: '',
           };
-        });
+        })
+        .filter(Boolean);
     }
 
     function exportICS(items, warningDays = 30) {
@@ -855,8 +899,8 @@
                 onClick={() => setShowScan(true)}
                 className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
               >
-                <ScanIcon className="w-4 h-4 text-sky-400" />
-                <span>Paste / Scan List</span>
+                <CameraIcon className="w-4 h-4 text-sky-400" />
+                <span>Photo / List Log</span>
               </button>
               <button
                 type="button"
@@ -911,7 +955,7 @@
                 setItems((prev) => [...newItems, ...prev]);
                 setApparatus(targetApp);
                 setShowScan(false);
-                setToast(`Imported ${newItems.length} items into ${targetApp}`);
+                setToast(`Logged ${newItems.length} item${newItems.length === 1 ? '' : 's'} into ${targetApp}`);
               }}
             />
           )}
@@ -1082,52 +1126,201 @@
 
     function ScanModal({ defaultApparatus, defaultCompartment, onClose, onImport }) {
       const [targetApp, setTargetApp] = useState(defaultApparatus);
+      const targetAppObj = APPARATUS_LIST.find((a) => a.id === targetApp) || APPARATUS_LIST[0];
+      const [targetComp, setTargetComp] = useState(
+        targetAppObj.compartments.includes(defaultCompartment)
+          ? defaultCompartment
+          : targetAppObj.compartments[0]
+      );
+      const [photoSrc, setPhotoSrc] = useState('');
+      const [scanning, setScanning] = useState(false);
+      const [scanProgress, setScanProgress] = useState('');
       const [text, setText] = useState('');
       const [drafts, setDrafts] = useState([]);
 
+      useEffect(() => {
+        const nextObj = APPARATUS_LIST.find((a) => a.id === targetApp) || APPARATUS_LIST[0];
+        if (!nextObj.compartments.includes(targetComp)) {
+          setTargetComp(nextObj.compartments[0]);
+        }
+      }, [targetApp, targetComp]);
+
+      const runOcrOnImage = async (source) => {
+        if (!window.Tesseract) {
+          setScanProgress('Camera reader still loading — type or paste item details below.');
+          return;
+        }
+        setScanning(true);
+        setScanProgress('Reading label / supply list from photo...');
+        try {
+          const result = await window.Tesseract.recognize(source, 'eng', {
+            logger: (m) => {
+              if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                setScanProgress(`Reading photo... ${Math.round(m.progress * 100)}%`);
+              }
+            },
+          });
+          const extracted = (result?.data?.text || '')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => l.length >= 2)
+            .join('\n');
+
+          if (extracted) {
+            setText((prev) => (prev.trim() ? `${prev.trim()}\n${extracted}` : extracted));
+            const parsed = parseLines(extracted, targetComp);
+            if (parsed.length > 0) {
+              setDrafts(parsed);
+            }
+            setScanProgress('Text detected — check items below and tap Log Items.');
+          } else {
+            setScanProgress('No clear text read — try a closer shot or enter the item name below.');
+          }
+        } catch {
+          setScanProgress('Could not read text automatically — you can type the item info below.');
+        } finally {
+          setScanning(false);
+        }
+      };
+
+      const handlePhotoCapture = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          setPhotoSrc(dataUrl);
+          runOcrOnImage(dataUrl);
+        };
+        reader.readAsDataURL(file);
+      };
+
       const handleParse = () => {
-        const comp = targetApp.includes('Supply') ? 'General Stock' : defaultCompartment;
-        setDrafts(parseLines(text, comp));
+        setDrafts(parseLines(text, targetComp));
+      };
+
+      const updateDraftField = (id, field, value) => {
+        setDrafts((prev) =>
+          prev.map((d) => (d.id === id ? { ...d, [field]: value } : d))
+        );
+      };
+
+      const removeDraft = (id) => {
+        setDrafts((prev) => prev.filter((d) => d.id !== id));
       };
 
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-black text-white">Paste Supply List</h3>
+              <h3 className="text-lg font-black text-white">Take Photo / Log Supplies</h3>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
                 <CloseIcon className="w-5 h-5" />
               </button>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1">Target Rig / Supply Closet</label>
-              <select value={targetApp} onChange={(e) => setTargetApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
-                {APPARATUS_LIST.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Log To Rig / Closet</label>
+                <select value={targetApp} onChange={(e) => setTargetApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                  {APPARATUS_LIST.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Bag / Section</label>
+                <select value={targetComp} onChange={(e) => setTargetComp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                  {targetAppObj.compartments.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
             </div>
+
+            <div className="space-y-2">
+              <label className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-extrabold cursor-pointer transition">
+                <CameraIcon className="w-4 h-4" />
+                <span>{scanning ? 'Scanning Photo...' : 'Take Photo with iPhone Camera'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoCapture}
+                  className="hidden"
+                />
+              </label>
+
+              {scanProgress && (
+                <p className="text-xs text-sky-300 font-semibold">{scanProgress}</p>
+              )}
+
+              {photoSrc && (
+                <div className="rounded-xl bg-slate-950 border border-slate-800 p-2">
+                  <img
+                    src={photoSrc}
+                    alt="Captured medical supply"
+                    className="max-h-44 mx-auto rounded-lg object-contain"
+                  />
+                </div>
+              )}
+            </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1">Items (one per line)</label>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                Detected / Pasted Items (one per line, optional exp date)
+              </label>
               <textarea
-                rows={5}
+                rows={4}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={'(4) Mask Nebulizers\n(2) 18 GA IV Catheter\n(11) Narcan'}
+                placeholder={'(4) Mask Nebulizers Exp 2027-08-15\n(2) 18 GA IV Catheter\n(11) Narcan'}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
               />
-              <button type="button" onClick={handleParse} className="mt-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white">
-                Parse Lines
+              <button type="button" onClick={handleParse} className="mt-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700">
+                Parse Lines to Review
               </button>
             </div>
+
             {drafts.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-2 border-t border-slate-800 pt-3">
+                <div className="text-xs font-extrabold text-slate-300">
+                  Ready to Log ({drafts.length})
+                </div>
                 {drafts.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
-                    <span className="font-bold text-white">{d.name}</span>
-                    <span className="text-slate-400">Qty: {d.qty}</span>
+                  <div key={d.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs">
+                    <input
+                      type="text"
+                      value={d.name}
+                      onChange={(e) => updateDraftField(d.id, 'name', e.target.value)}
+                      className="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-semibold"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={d.qty}
+                      onChange={(e) => {
+                        const val = Math.max(1, Number(e.target.value) || 1);
+                        updateDraftField(d.id, 'qty', val);
+                        updateDraftField(d.id, 'par', val);
+                      }}
+                      className="w-16 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                    />
+                    <input
+                      type="date"
+                      value={d.expirationDate}
+                      onChange={(e) => updateDraftField(d.id, 'expirationDate', e.target.value)}
+                      className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeDraft(d.id)}
+                      aria-label="Remove item"
+                      className="p-1.5 text-slate-400 hover:text-red-400"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
                   </div>
                 ))}
               </div>
             )}
+
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
               <button
@@ -1138,19 +1331,19 @@
                     drafts.map((d) => ({
                       id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                       apparatus: targetApp,
-                      compartment: d.compartment,
+                      compartment: targetComp,
                       name: d.name,
                       qty: d.qty,
                       par: d.par,
-                      expirationDate: '',
-                      notes: '',
+                      expirationDate: d.expirationDate || '',
+                      notes: photoSrc ? 'Logged from photo' : '',
                     })),
                     targetApp
                   )
                 }
                 className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white"
               >
-                Import {drafts.length || ''} Items
+                Log {drafts.length || ''} Items to {targetApp}
               </button>
             </div>
           </div>
@@ -1255,7 +1448,7 @@
     function ShareModal({ onClose, onToast }) {
       const currentUrl = typeof window !== 'undefined' && window.location.href && window.location.href.startsWith('http')
         ? window.location.href
-        : 'https://smfdmedtrack.netlify.app';
+        : 'https://firefightress.github.io/smfd-medtrack/';
 
       const handleCopy = () => {
         try {
