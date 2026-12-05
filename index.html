@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,7 +13,6 @@
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -697,13 +697,64 @@
       const hasPulledInitialRef = useRef(false);
       const isRemoteApplyRef = useRef(false);
 
-      const supabaseClient = useMemo(() => {
-        if (!window.supabase || !DEFAULT_SUPABASE_URL || !DEFAULT_SUPABASE_KEY) return null;
-        try {
-          return window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY);
-        } catch {
-          return null;
-        }
+      const supabaseRest = useMemo(() => {
+        if (!DEFAULT_SUPABASE_URL || !DEFAULT_SUPABASE_KEY) return null;
+        const baseUrl = `${DEFAULT_SUPABASE_URL.replace(/\/$/, '')}/rest/v1/medtrack_items`;
+        const baseHeaders = {
+          apikey: DEFAULT_SUPABASE_KEY,
+          Authorization: `Bearer ${DEFAULT_SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+        };
+        return {
+          async selectAll() {
+            const res = await fetch(`${baseUrl}?select=id,data&order=updated_at.desc`, {
+              method: 'GET',
+              headers: baseHeaders,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+            }
+            return res.json();
+          },
+          async selectIds() {
+            const res = await fetch(`${baseUrl}?select=id`, {
+              method: 'GET',
+              headers: baseHeaders,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+            }
+            return res.json();
+          },
+          async upsertRows(rows) {
+            const res = await fetch(`${baseUrl}?on_conflict=id`, {
+              method: 'POST',
+              headers: {
+                ...baseHeaders,
+                Prefer: 'resolution=merge-duplicates,return=minimal',
+              },
+              body: JSON.stringify(rows),
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+            }
+          },
+          async deleteIds(ids) {
+            if (!ids.length) return;
+            const encoded = ids.map((id) => `"${String(id).replace(/"/g, '')}"`).join(',');
+            const res = await fetch(`${baseUrl}?id=in.(${encodeURIComponent(encoded)})`, {
+              method: 'DELETE',
+              headers: baseHeaders,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+            }
+          },
+        };
       }, []);
 
       const [apparatus, setApparatus] = useState('E1');
@@ -721,23 +772,12 @@
       const [showShare, setShowShare] = useState(false);
 
       const pullFromCloud = React.useCallback(async (showFeedback = false) => {
-        if (!supabaseClient) {
+        if (!supabaseRest) {
           setCloudStatus('offline');
           return;
         }
         try {
-          const { data, error } = await supabaseClient
-            .from('medtrack_items')
-            .select('id, data')
-            .order('updated_at', { ascending: false });
-
-          if (error) {
-            setCloudStatus('offline');
-            setCloudError(error.message || 'Cloud error');
-            if (showFeedback) setToast(`Sync error: ${error.message}`);
-            return;
-          }
-
+          const data = await supabaseRest.selectAll();
           setCloudError('');
           if (Array.isArray(data) && data.length > 0) {
             const cloudItems = data.map((row) => row.data).filter(Boolean);
@@ -762,22 +802,23 @@
                 data: it,
                 updated_at: new Date().toISOString(),
               }));
-              await supabaseClient.from('medtrack_items').upsert(rows);
+              await supabaseRest.upsertRows(rows);
             }
           }
           hasPulledInitialRef.current = true;
           setCloudStatus('synced');
-          if (showFeedback) setToast('Synced with cloud');
+          if (showFeedback) setToast(`Synced (${Array.isArray(data) ? data.length : 0} cloud items)`);
         } catch (err) {
+          const msg = err?.message || 'Cloud error';
           setCloudStatus('offline');
-          setCloudError(err?.message || 'Network error');
-          if (showFeedback) setToast('Cloud unreachable — using local backup');
+          setCloudError(msg);
+          if (showFeedback) setToast(`Sync error: ${msg}`);
         }
-      }, [supabaseClient]);
+      }, [supabaseRest]);
 
       // Load shared cloud inventory on startup and poll every 6 seconds
       useEffect(() => {
-        if (!supabaseClient) {
+        if (!supabaseRest) {
           setCloudStatus('offline');
           return;
         }
@@ -791,7 +832,7 @@
           clearInterval(pollTimer);
           window.removeEventListener('focus', onFocus);
         };
-      }, [supabaseClient, pullFromCloud]);
+      }, [supabaseRest, pullFromCloud]);
 
       useEffect(() => {
         try {
@@ -804,19 +845,11 @@
         }
 
         // Wait until initial cloud check completes before pushing local state
-        if (!supabaseClient || !hasPulledInitialRef.current) return;
+        if (!supabaseRest || !hasPulledInitialRef.current) return;
 
         const syncToCloud = async () => {
           try {
-            const { data: existingRows, error: fetchErr } = await supabaseClient
-              .from('medtrack_items')
-              .select('id');
-
-            if (fetchErr) {
-              setCloudStatus('offline');
-              setCloudError(fetchErr.message || 'Read error');
-              return;
-            }
+            const existingRows = await supabaseRest.selectIds();
 
             const currentIds = new Set(items.map((i) => i.id));
             const deletedIds = (existingRows || [])
@@ -824,7 +857,7 @@
               .filter((id) => !currentIds.has(id));
 
             if (deletedIds.length > 0) {
-              await supabaseClient.from('medtrack_items').delete().in('id', deletedIds);
+              await supabaseRest.deleteIds(deletedIds);
             }
 
             if (items.length > 0) {
@@ -833,14 +866,7 @@
                 data: it,
                 updated_at: new Date().toISOString(),
               }));
-              const { error: upsertErr } = await supabaseClient
-                .from('medtrack_items')
-                .upsert(rows);
-              if (upsertErr) {
-                setCloudStatus('offline');
-                setCloudError(upsertErr.message || 'Write error');
-                return;
-              }
+              await supabaseRest.upsertRows(rows);
             }
 
             setCloudError('');
@@ -852,7 +878,7 @@
         };
 
         syncToCloud();
-      }, [items, supabaseClient]);
+      }, [items, supabaseRest]);
 
       useEffect(() => {
         try {
