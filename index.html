@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,7 +41,7 @@
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
 
     // ========================================================================
-    // INLINE SVG ICONS (No external icon bundler required for static hosting)
+    // INLINE SVG ICONS
     // ========================================================================
     const Icon = ({ path, className = 'w-4 h-4' }) => (
       <svg
@@ -254,66 +253,265 @@
     // ========================================================================
     // BRAND LOGO
     // ========================================================================
-    function SmfdMedTrackLogo({ className = 'w-11 h-11' }) {
+    function SmfdMedTrackLogo({ className = 'w-12 h-12' }) {
       return (
-        <div className="relative flex items-center gap-2.5 select-none">
+        <div className="relative flex items-center gap-2.5 select-none shrink-0">
           <svg
-            viewBox="0 0 120 124"
-            className={`${className} shrink-0`}
+            viewBox="0 0 220 212"
+            className={`${className} shrink-0 drop-shadow-[0_4px_12px_rgba(220,38,38,0.4)]`}
             role="img"
-            aria-label="Signal Mountain Fire Rescue - SMFD MedTrack Emblem"
+            aria-label="Signal Mountain Fire Rescue Est. 1919 - SMFD MedTrack Emblem"
           >
             <defs>
               <linearGradient id="smfdNavy" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#0f2342" />
-                <stop offset="100%" stopColor="#071124" />
+                <stop offset="0%" stopColor="#0f264a" />
+                <stop offset="55%" stopColor="#08162c" />
+                <stop offset="100%" stopColor="#040b17" />
               </linearGradient>
               <linearGradient id="smfdCrimson" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#ef4444" />
-                <stop offset="100%" stopColor="#991b1b" />
+                <stop offset="0%" stopColor="#ff3b4e" />
+                <stop offset="45%" stopColor="#dc2626" />
+                <stop offset="100%" stopColor="#7f1d1d" />
               </linearGradient>
               <linearGradient id="smfdMetal" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#f1f5f9" />
-                <stop offset="50%" stopColor="#cbd5e1" />
-                <stop offset="100%" stopColor="#64748b" />
+                <stop offset="0%" stopColor="#cbd5e1" />
+                <stop offset="18%" stopColor="#f8fafc" />
+                <stop offset="36%" stopColor="#64748b" />
+                <stop offset="54%" stopColor="#e2e8f0" />
+                <stop offset="75%" stopColor="#475569" />
+                <stop offset="90%" stopColor="#f1f5f9" />
+                <stop offset="100%" stopColor="#94a3b8" />
               </linearGradient>
+              <linearGradient id="smfdMedTrackFill" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#ef4444" />
+                <stop offset="48%" stopColor="#dc2626" />
+                <stop offset="72%" stopColor="#1e293b" />
+                <stop offset="100%" stopColor="#991b1b" />
+              </linearGradient>
+              <path id="topWingArc" d="M 68 38 Q 110 24 152 38" />
+              <path id="bottomWingArc" d="M 66 139 Q 110 153 154 139" />
+              <path id="fireRescueArc" d="M 73 84 A 37 37 0 0 1 147 84" />
+              <path id="estYearArc" d="M 74 96 A 36 36 0 0 0 146 96" />
             </defs>
+
+            {/* Outer Maltese Cross with Concave Curved Arms */}
             <path
-              d="M36 8 L84 8 L68 38 L92 14 L112 34 L88 58 L112 82 L92 102 L68 78 L84 102 L36 102 L52 78 L28 102 L8 82 L32 58 L8 34 L28 14 L52 38 Z"
+              d="M 58 12 Q 110 2 162 12 L 136 52 L 176 26 Q 198 54 194 88 Q 164 88 152 88 Q 164 88 194 88 Q 198 122 176 150 L 136 124 L 162 164 Q 110 174 58 164 L 84 124 L 44 150 Q 22 122 26 88 Q 56 88 68 88 Q 56 88 26 88 Q 22 54 44 26 L 84 52 Z"
               fill="url(#smfdNavy)"
               stroke="url(#smfdCrimson)"
-              strokeWidth="4"
+              strokeWidth="6.5"
               strokeLinejoin="round"
             />
-            <circle cx="60" cy="56" r="26" fill="url(#smfdCrimson)" stroke="#f8fafc" strokeWidth="2.5" />
-            <circle cx="60" cy="56" r="19" fill="url(#smfdNavy)" stroke="#dc2626" strokeWidth="1.5" />
-            <circle cx="60" cy="56" r="13.5" fill="#dc2626" />
-            <polygon points="60,44.5 61.6,48 65.4,48.4 62.6,51 63.3,54.8 60,52.9 56.7,54.8 57.4,51 54.6,48.4 58.4,48" fill="#ffffff" />
-            <polygon points="53,57.5 54.6,61 58.4,61.4 55.6,64 56.3,67.8 53,65.9 49.7,67.8 50.4,64 47.6,61.4 51.4,61" fill="#ffffff" />
-            <polygon points="67,57.5 68.6,61 72.4,61.4 69.6,64 70.3,67.8 67,65.9 63.7,67.8 64.4,64 61.6,61.4 65.4,61" fill="#ffffff" />
-            <text x="60" y="21" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="900">SIGNAL MTN</text>
-            <text x="60" y="94" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="900">EST. 1919</text>
             <path
-              d="M10 99 Q60 93 110 99 L107 118 Q60 113 13 118 Z"
-              fill="url(#smfdMetal)"
-              stroke="#1e293b"
-              strokeWidth="2"
+              d="M 61 15.5 Q 110 6.5 159 15.5 L 134 54 L 173 29 Q 193 55 189 88 Q 193 121 173 147 L 134 122 L 159 160.5 Q 110 169.5 61 160.5 L 86 122 L 47 147 Q 27 121 31 88 Q 27 55 47 29 L 86 54 Z"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.5"
+              opacity="0.85"
             />
+
+            {/* Top Wing Text: SIGNAL */}
+            <text
+              fill="#ffffff"
+              fontSize="16"
+              fontWeight="900"
+              letterSpacing="1.5"
+              stroke="#040b17"
+              strokeWidth="0.9"
+              paintOrder="stroke"
+            >
+              <textPath href="#topWingArc" startOffset="50%" textAnchor="middle">
+                SIGNAL
+              </textPath>
+            </text>
+
+            {/* Bottom Wing Text: MOUNTAIN */}
+            <text
+              fill="#ffffff"
+              fontSize="14.5"
+              fontWeight="900"
+              letterSpacing="1.2"
+              stroke="#040b17"
+              strokeWidth="0.9"
+              paintOrder="stroke"
+            >
+              <textPath href="#bottomWingArc" startOffset="50%" textAnchor="middle">
+                MOUNTAIN
+              </textPath>
+            </text>
+
+            {/* Left Wing: Star of Life + Caduceus */}
+            <g transform="translate(47, 88)">
+              <path
+                d="M -3.2 -18 L 3.2 -18 L 3.2 -6.5 L 15 -6.5 L 15 1.5 L 6 4.8 L 10.5 15.5 L 3.5 17.8 L 0 9.5 L -3.5 17.8 L -10.5 15.5 L -6 4.8 L -15 1.5 L -15 -6.5 L -3.2 -6.5 Z"
+                fill="#071326"
+                stroke="#ffffff"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              <line x1="0" y1="-15" x2="0" y2="14.5" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+              <path
+                d="M -5.5 -9 Q 5.5 -5.5 -5 0 Q 5.5 5 -5 10.5"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Right Wing: High-Angle / Rope Rescue Litter Silhouette */}
+            <g transform="translate(173, 88)" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="-13" y1="-19" x2="9" y2="18" strokeWidth="2.2" />
+              <circle cx="-4" cy="-7.5" r="3.4" fill="#ffffff" stroke="none" />
+              <path d="M -6.5 -1.5 L 3.5 8.5 L -2.5 16.5" strokeWidth="2.8" />
+              <path d="M -12 12.5 L 7.5 4.5" strokeWidth="2" />
+              <path d="M -10.5 15 L 8.5 7" strokeWidth="1.4" opacity="0.85" />
+            </g>
+
+            {/* Center Tri-Star Medallion */}
+            <circle cx="110" cy="88" r="44" fill="url(#smfdCrimson)" stroke="#ffffff" strokeWidth="3.2" />
+            <circle cx="110" cy="88" r="39" fill="url(#smfdNavy)" stroke="#7f1d1d" strokeWidth="1.6" />
+            <circle cx="110" cy="88" r="22.5" fill="#dc2626" stroke="#ffffff" strokeWidth="1.6" />
+
+            <text
+              fill="#ffffff"
+              fontSize="8.8"
+              fontWeight="900"
+              letterSpacing="1.3"
+            >
+              <textPath href="#fireRescueArc" startOffset="50%" textAnchor="middle">
+                FIRE RESCUE
+              </textPath>
+            </text>
+
+            <text
+              fill="#ffffff"
+              fontSize="8.6"
+              fontWeight="900"
+              letterSpacing="1.1"
+            >
+              <textPath href="#estYearArc" startOffset="50%" textAnchor="middle">
+                Est. 1919
+              </textPath>
+            </text>
+
+            {/* Three Tennessee Tri-Stars */}
+            <polygon
+              points="110,70.5 112.5,75.5 118,76.3 114,80.2 115,85.7 110,83.1 105,85.7 106,80.2 102,76.3 107.5,75.5"
+              fill="#ffffff"
+              stroke="#040b17"
+              strokeWidth="0.9"
+            />
+            <polygon
+              points="100,89 102.5,94 108,94.8 104,98.7 105,104.2 100,101.6 95,104.2 96,98.7 92,94.8 97.5,94"
+              fill="#ffffff"
+              stroke="#040b17"
+              strokeWidth="0.9"
+            />
+            <polygon
+              points="120,89 122.5,94 128,94.8 124,98.7 125,104.2 120,101.6 115,104.2 116,98.7 112,94.8 117.5,94"
+              fill="#ffffff"
+              stroke="#040b17"
+              strokeWidth="0.9"
+            />
+
+            {/* Brushed Steel Lower Plate */}
+            <path
+              d="M 10 156 Q 110 140 210 156 Q 218 164 205 178 L 198 194 Q 110 180 22 194 L 15 178 Q 2 164 10 156 Z"
+              fill="url(#smfdMetal)"
+              stroke="#0f172a"
+              strokeWidth="3.5"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M 13.5 159 Q 110 144.5 206.5 159 L 200.5 190 Q 110 176.5 19.5 190 Z"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.2"
+              opacity="0.7"
+            />
+
+            {/* Four Corner Rivets */}
+            <circle cx="15" cy="166" r="3.4" fill="#475569" stroke="#ffffff" strokeWidth="1.1" />
+            <circle cx="205" cy="166" r="3.4" fill="#475569" stroke="#ffffff" strokeWidth="1.1" />
+            <circle cx="23.5" cy="186" r="3.1" fill="#475569" stroke="#ffffff" strokeWidth="1.1" />
+            <circle cx="196.5" cy="186" r="3.1" fill="#475569" stroke="#ffffff" strokeWidth="1.1" />
+
+            {/* Left & Right Red ECG Pulses + SMFD */}
             <polyline
-              points="22,108 31,108 35,102 39,114 43,108 81,108 85,103 89,113 93,108 99,108"
+              points="26,158 52,158 58,144 64,167 70,158 84,158"
               fill="none"
               stroke="#dc2626"
-              strokeWidth="1.6"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
-            <text x="60" y="110.5" textAnchor="middle" fill="#0f172a" fontSize="7.5" fontWeight="900" fontStyle="italic">
+            <text
+              x="110"
+              y="160.5"
+              textAnchor="middle"
+              fill="#071326"
+              fontSize="14"
+              fontWeight="900"
+              fontStyle="italic"
+              letterSpacing="1.6"
+              stroke="#ffffff"
+              strokeWidth="0.7"
+              paintOrder="stroke"
+            >
+              SMFD
+            </text>
+            <polyline
+              points="136,158 150,158 156,144 162,167 168,158 194,158"
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Bold Italic MedTrack Banner Text */}
+            <text
+              x="110"
+              y="181.5"
+              textAnchor="middle"
+              fill="url(#smfdMedTrackFill)"
+              fontSize="24.5"
+              fontWeight="900"
+              fontStyle="italic"
+              letterSpacing="0.9"
+              stroke="#0f172a"
+              strokeWidth="1.5"
+              paintOrder="stroke"
+            >
               MedTrack
             </text>
+
+            {/* Bottom Center EMS Star of Life */}
+            <g transform="translate(110, 195)">
+              <path
+                d="M -3 -13.5 L 3 -13.5 L 3 -4.5 L 12 -4.5 L 12 1.2 L 4.8 4.2 L 8.5 12.2 L 3 14 L 0 7.2 L -3 14 L -8.5 12.2 L -4.8 4.2 L -12 1.2 L -12 -4.5 L -3 -4.5 Z"
+                fill="#071326"
+                stroke="#ffffff"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <line x1="0" y1="-11" x2="0" y2="11" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+              <path
+                d="M -4 -6.5 Q 4 -4 -3.8 0 Q 4 4 -3.8 7.5"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+            </g>
           </svg>
-          <div className="leading-tight">
-            <div className="text-base sm:text-lg font-black tracking-tight text-white">
+
+          <div className="leading-tight min-w-0">
+            <div className="text-sm sm:text-base font-black tracking-tight text-white truncate">
               SMFD <span className="text-red-500 italic">MedTrack</span>
             </div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">
               Signal Mtn Fire Rescue • Est. 1919
             </div>
           </div>
@@ -414,14 +612,12 @@
         return `${yy}-${mm}-${dd}`;
       }
 
-      // Handle year-month like "2026-DEC" or "2026/12"
       const ymWord = rawDate.match(/\b(20\d{2})[-/\s]+([A-Za-z]{3,9})\b/);
       if (ymWord) {
         const mm = monthMap[ymWord[2].toLowerCase()];
         if (mm) return `${ymWord[1]}-${mm}-01`;
       }
 
-      // Handle month-year like "DEC-2026", "DEC 2026", or "12/2026"
       const myWord = rawDate.match(/\b([A-Za-z]{3,9})[-/\s]+(20\d{2})\b/);
       if (myWord) {
         const mm = monthMap[myWord[1].toLowerCase()];
@@ -444,7 +640,6 @@
 
       const cleanedText = ocrText.replace(/[|]/g, ' ');
 
-      // 1. Find expiration date anywhere in the label text
       let expirationDate = '';
       const expPatterns = [
         /(?:exp(?:\.?|ires?|iration)?\s*(?:date)?\s*[:#-]?\s*)((?:20\d{2}[-/\s]+(?:[A-Za-z]{3,9}|\d{1,2})(?:[-/]\d{1,2})?|(?:[A-Za-z]{3,9}|\d{1,2})[-/\s]+20\d{2}|\d{1,2}[-/.]\d{1,2}[-/.](?:20\d{2}|\d{2})))/i,
@@ -468,7 +663,7 @@
         .filter(Boolean);
 
       const noisePattern =
-        /(\b(lot|ndc|store|room|temperature|refrigerated|freeze|do not|emergency treatment|opioid overdose|for use in|test nasal|spray device|contains|each device|distributed|plymouth|meeting|usa|ml|mg)\b\s*[:#-]?\s*(at|room|or|the|to|in|of)?\s*)?(\d+\s*°\s*[fc]|°\s*[fc]|10\s*-\s*f|77\s*°?f|2\s*°?c|25\s*°?c|lot\s*[a-z0-9-]+|ndc\s*[\d-]+|http|www\.|emergency treatment|opioid overdose|for use in the nose|do not test|do not freeze|store at room|distributed by)/i;
+        /(\b(lot|ndc|store|room|temperature|refrigerated|freeze|do not|emergency treatment|opioid overdose|for use in|test nasal|spray device|contains|each device|distributed|plymouth|meeting|usa)\b\s*[:#-]?\s*(at|room|or|the|to|in|of)?\s*)?(\d+\s*°\s*[fc]|°\s*[fc]|10\s*-\s*f|77\s*°?f|2\s*°?c|25\s*°?c|lot\s*[a-z0-9-]+|ndc\s*[\d-]+|http|www\.|emergency treatment|opioid overdose|for use in the nose|do not test|do not freeze|store at room|distributed by)/i;
 
       const knownMedNames = [
         'narcan',
@@ -517,7 +712,6 @@
         const lower = line.toLowerCase();
         const matchedKnown = knownMedNames.find((med) => lower.includes(med));
         if (matchedKnown && !primaryDrug) {
-          // Keep clean drug name without trailing filler words
           const cleanedDrug = line
             .replace(/\b(emergency treatment.*|for use in.*|nasal spray.*)\b/gi, '')
             .replace(/[^A-Za-z0-9\s-]/g, ' ')
@@ -527,7 +721,6 @@
           continue;
         }
 
-        // Capture concise form/route/size like "Nasal Spray" or "Size 4" if short and clean
         const words = line.split(/\s+/);
         if (
           !secondaryForm &&
@@ -576,7 +769,6 @@
         .map((line, i) => {
           let clean = line.replace(/^[-•*|~]+\s*/, '').trim();
 
-          // Extract expiration date if present on the line
           let expirationDate = '';
           const dateMatch = clean.match(
             /(?:exp(?:\.?|ires?|iration)?\s*:?\s*)?(\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:20\d{2}|\d{2})|\d{1,2}\/20\d{2})\b)/i
@@ -779,6 +971,7 @@
         try {
           const data = await supabaseRest.selectAll();
           setCloudError('');
+
           if (Array.isArray(data) && data.length > 0) {
             const cloudItems = data.map((row) => row.data).filter(Boolean);
             isRemoteApplyRef.current = true;
@@ -787,7 +980,6 @@
               localStorage.setItem('smfd_medtrack_live_items_v1', JSON.stringify(cloudItems));
             } catch {}
           } else if (!hasPulledInitialRef.current) {
-            // Only seed the cloud table if it is completely empty on first connect
             const localItems = (() => {
               try {
                 const s = localStorage.getItem('smfd_medtrack_live_items_v1');
@@ -805,9 +997,12 @@
               await supabaseRest.upsertRows(rows);
             }
           }
+
           hasPulledInitialRef.current = true;
           setCloudStatus('synced');
-          if (showFeedback) setToast(`Synced (${Array.isArray(data) ? data.length : 0} cloud items)`);
+          if (showFeedback) {
+            setToast(`Synced (${Array.isArray(data) ? data.length : 0} cloud items)`);
+          }
         } catch (err) {
           const msg = err?.message || 'Cloud error';
           setCloudStatus('offline');
@@ -816,7 +1011,6 @@
         }
       }, [supabaseRest]);
 
-      // Load shared cloud inventory on startup and poll every 6 seconds
       useEffect(() => {
         if (!supabaseRest) {
           setCloudStatus('offline');
@@ -844,13 +1038,11 @@
           return;
         }
 
-        // Wait until initial cloud check completes before pushing local state
         if (!supabaseRest || !hasPulledInitialRef.current) return;
 
         const syncToCloud = async () => {
           try {
             const existingRows = await supabaseRest.selectIds();
-
             const currentIds = new Set(items.map((i) => i.id));
             const deletedIds = (existingRows || [])
               .map((r) => r.id)
