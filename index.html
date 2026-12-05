@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,7 +10,7 @@
   <link id="dynamic-manifest" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22SMFD%20MedTrack%22%2C%22short_name%22%3A%22SMFD%20MedTrack%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23000000%22%2C%22theme_color%22%3A%22%23000000%22%7D" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="./mini%20logo.png" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23000000'/%3E%3Ccircle cx='60' cy='60' r='48' fill='%230f2342' stroke='%23ffffff' stroke-width='4'/%3E%3Cpolygon points='60,22 64,30 73,31 66.5,37.5 68,46.5 60,42 52,46.5 53.5,37.5 47,31 56,30' fill='%23ffffff'/%3E%3Cpolygon points='38,53 41.5,60 49,61 43.5,66.5 45,74 38,70 31,74 32.5,66.5 27,61 34.5,60' fill='%23ffffff'/%3E%3Cpolygon points='82,53 85.5,60 93,61 87.5,66.5 89,74 82,70 75,74 76.5,66.5 71,61 78.5,60' fill='%23ffffff'/%3E%3Cpolyline points='18,86 38,86 45,74 53,98 61,60 69,92 76,86 102,86' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin="round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23000000'/%3E%3Ccircle cx='60' cy='60' r='48' fill='%230f2342' stroke='%23ffffff' stroke-width='4'/%3E%3Cpolygon points='60,22 64,30 73,31 66.5,37.5 68,46.5 60,42 52,46.5 53.5,37.5 47,31 56,30' fill='%23ffffff'/%3E%3Cpolygon points='38,53 41.5,60 49,61 43.5,66.5 45,74 38,70 31,74 32.5,66.5 27,61 34.5,60' fill='%23ffffff'/%3E%3Cpolygon points='82,53 85.5,60 93,61 87.5,66.5 89,74 82,70 75,74 76.5,66.5 71,61 78.5,60' fill='%23ffffff'/%3E%3Cpolyline points='18,86 38,86 45,74 53,98 61,60 69,92 76,86 102,86' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>SMFD MedTrack — Signal Mountain Fire Rescue</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -361,22 +362,95 @@
       shiftName: 'A Shift',
     };
 
-    const addDaysISO = (days) => {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      return d.toISOString().split('T')[0];
+    const MEDICAL_BAG_TEMPLATE = [
+      { name: 'Infant/Pediatric Collar', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Adult Collar', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Cold Pack', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Hot Pack', qty: 2, par: 2, notes: 'Required' },
+      { name: 'SAM Splint', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Sheet', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Burn Sheet', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Multitrauma Dressing', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Obstetrical Kit', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Pressure Infuser', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Raptor Trauma Shears', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Sharps Container', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Eyewash', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Emergency Blanket', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Extension Set', qty: 2, par: 2, notes: 'Required' },
+      { name: '10 Drop Set', qty: 2, par: 2, notes: 'Required' },
+      { name: 'IV Catheter Dressing', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Sodium Chloride', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Tourniquet', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Alcohol Preps', qty: 10, par: 10, notes: 'Required' },
+      { name: 'Band-Aids', qty: 10, par: 10, notes: 'Required' },
+      { name: '22g IV Catheter', qty: 2, par: 2, notes: 'Required' },
+      { name: '20g IV Catheter', qty: 2, par: 2, notes: 'Required' },
+      { name: '18g IV Catheter', qty: 2, par: 2, notes: 'Required' },
+      { name: '16g IV Catheter', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Flush', qty: 4, par: 4, notes: 'Required' },
+      { name: '1mL Syringe', qty: 2, par: 2, notes: 'Required' },
+      { name: '1 inch Tape', qty: 2, par: 2, notes: 'Required' },
+      { name: '2 inch Tape', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Safety Glasses', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Emesis Bags', qty: 2, par: 2, notes: 'Required' },
+      { name: 'CPR Mask', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Biohazard Bags', qty: 3, par: 3, notes: 'Required' },
+      { name: 'Pen Light', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Pulse Ox', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Stethoscope', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Adult Blood Pressure Cuff', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Glucometer', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Test Strips', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Lancets', qty: 7, par: 7, notes: 'Required' },
+      { name: '4x4 Gauze', qty: 6, par: 6, notes: 'Required' },
+      { name: 'Abdominal Pad 7.5 x 8', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Kerlix Roll', qty: 3, par: 3, notes: 'Required' },
+      { name: 'D10', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Petroleum Gauze', qty: 2, par: 2, notes: 'Required • Left Pocket' },
+      { name: 'Nitroglycerin Tablets', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Epinephrine 1:1000', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Albuterol Sulfate', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Sodium Chloride Inh Sol', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Lactated Ringers', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Narcan Nasal Spray', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Oral Glucose Gel', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Aspirin', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Ring Cutter', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Pediatric Blood Pressure Cuff', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Triangle Bandage', qty: 3, par: 3, notes: 'Required' },
+      { name: 'Glow Sticks', qty: 1, par: 1, notes: 'Required • Top Exterior' },
+      { name: 'Marker', qty: 1, par: 1, notes: 'Required • Top Exterior' },
+    ];
+
+    const buildInitialInventory = () => {
+      const rigs = ['E1', 'E2', 'L1', 'Squad 1'];
+      const medBagItems = [];
+
+      for (const rig of rigs) {
+        MEDICAL_BAG_TEMPLATE.forEach((tpl, idx) => {
+          medBagItems.push({
+            id: `medbag-${rig}-${idx + 1}`,
+            apparatus: rig,
+            compartment: 'Medical Bag',
+            name: tpl.name,
+            qty: tpl.qty,
+            par: tpl.par,
+            expirationDate: '',
+            notes: tpl.notes,
+          });
+        });
+      }
+
+      return [
+        ...medBagItems,
+        { id: 'airway-1', apparatus: 'E1', compartment: 'Airway Bag', name: 'i-gel Supraglottic Airway (Size 4)', qty: 2, par: 2, expirationDate: '', notes: '' },
+        { id: 'stn-1', apparatus: 'Stn 1 Supply', compartment: 'Medications', name: 'Oral Glucose 15g Tube', qty: 6, par: 6, expirationDate: '', notes: '' },
+        { id: 'stn-2', apparatus: 'Stn 2 Supply', compartment: 'General Stock', name: 'Adult C-Collar', qty: 4, par: 4, expirationDate: '', notes: '' },
+      ];
     };
 
-    const INITIAL_INVENTORY = [
-      { id: '1', apparatus: 'E1', compartment: 'Medical Bag', name: 'Epinephrine 0.3mg Auto-Injector', qty: 2, par: 2, expirationDate: addDaysISO(-4), notes: '' },
-      { id: '2', apparatus: 'E1', compartment: 'Medical Bag', name: 'Narcan 4mg Nasal Spray', qty: 4, par: 4, expirationDate: addDaysISO(16), notes: '' },
-      { id: '3', apparatus: 'E1', compartment: 'Airway Bag', name: 'i-gel Supraglottic Airway (Size 4)', qty: 2, par: 2, expirationDate: '', notes: 'Date pending' },
-      { id: '4', apparatus: 'E2', compartment: 'Medical Bag', name: '4x4 Sterile Gauze', qty: 5, par: 8, expirationDate: addDaysISO(180), notes: '' },
-      { id: '5', apparatus: 'L1', compartment: 'Medical Bag', name: 'CAT Tourniquet', qty: 2, par: 2, expirationDate: '', notes: '' },
-      { id: '6', apparatus: 'Squad 1', compartment: 'Medical Bag', name: '0.9% Sodium Chloride 500mL', qty: 3, par: 4, expirationDate: addDaysISO(22), notes: '' },
-      { id: '7', apparatus: 'Stn 1 Supply', compartment: 'Medications', name: 'Oral Glucose 15g Tube', qty: 6, par: 6, expirationDate: addDaysISO(120), notes: '' },
-      { id: '8', apparatus: 'Stn 2 Supply', compartment: 'General Stock', name: 'Adult C-Collar', qty: 4, par: 4, expirationDate: '', notes: '' },
-    ];
+    const INITIAL_INVENTORY = buildInitialInventory();
 
     function getDaysUntil(expDate) {
       if (!expDate) return null;
@@ -454,10 +528,6 @@
       return '';
     }
 
-    /**
-     * Extracts only clean Drug/Item + Dose and Expiration Date from OCR text,
-     * discarding storage temperatures, fine print, lot numbers, and OCR noise.
-     */
     function extractKeyLabelInfo(ocrText) {
       if (!ocrText || !ocrText.trim()) return [];
 
@@ -489,33 +559,11 @@
         /(\b(lot|ndc|store|room|temperature|refrigerated|freeze|do not|emergency treatment|opioid overdose|for use in|test nasal|spray device|contains|each device|distributed|plymouth|meeting|usa)\b\s*[:#-]?\s*(at|room|or|the|to|in|of)?\s*)?(\d+\s*°\s*[fc]|°\s*[fc]|10\s*-\s*f|77\s*°?f|2\s*°?c|25\s*°?c|lot\s*[a-z0-9-]+|ndc\s*[\d-]+|http|www\.|emergency treatment|opioid overdose|for use in the nose|do not test|do not freeze|store at room|distributed by)/i;
 
       const knownMedNames = [
-        'narcan',
-        'naloxone',
-        'epinephrine',
-        'epipen',
-        'albuterol',
-        'adenosine',
-        'amiodarone',
-        'aspirin',
-        'atropine',
-        'dextrose',
-        'diphenhydramine',
-        'fentanyl',
-        'glucagon',
-        'glucose',
-        'ipratropium',
-        'ketorolac',
-        'lidocaine',
-        'midazolam',
-        'morphine',
-        'nitroglycerin',
-        'ondansetron',
-        'zofran',
-        'oxygen',
-        'i-gel',
-        'igel',
-        'tourniquet',
-        'gauze',
+        'narcan', 'naloxone', 'epinephrine', 'epipen', 'albuterol', 'adenosine',
+        'amiodarone', 'aspirin', 'atropine', 'dextrose', 'diphenhydramine',
+        'fentanyl', 'glucagon', 'glucose', 'ipratropium', 'ketorolac',
+        'lidocaine', 'midazolam', 'morphine', 'nitroglycerin', 'ondansetron',
+        'zofran', 'oxygen', 'i-gel', 'igel', 'tourniquet', 'gauze',
       ];
 
       const doseMatches = [];
@@ -691,7 +739,7 @@
     function App() {
       const [items, setItems] = useState(() => {
         try {
-          const saved = localStorage.getItem('smfd_medtrack_live_items_v1');
+          const saved = localStorage.getItem('smfd_medtrack_live_items_v3');
           return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
         } catch {
           return INITIAL_INVENTORY;
@@ -707,7 +755,7 @@
         }
       });
 
-      const [cloudStatus, setCloudStatus] = useState('connecting'); // connecting | synced | offline
+      const [cloudStatus, setCloudStatus] = useState('connecting');
       const [cloudError, setCloudError] = useState('');
       const hasPulledInitialRef = useRef(false);
       const isRemoteApplyRef = useRef(false);
@@ -800,12 +848,12 @@
             isRemoteApplyRef.current = true;
             setItems(cloudItems);
             try {
-              localStorage.setItem('smfd_medtrack_live_items_v1', JSON.stringify(cloudItems));
+              localStorage.setItem('smfd_medtrack_live_items_v3', JSON.stringify(cloudItems));
             } catch {}
           } else if (!hasPulledInitialRef.current) {
             const localItems = (() => {
               try {
-                const s = localStorage.getItem('smfd_medtrack_live_items_v1');
+                const s = localStorage.getItem('smfd_medtrack_live_items_v3');
                 return s ? JSON.parse(s) : INITIAL_INVENTORY;
               } catch {
                 return INITIAL_INVENTORY;
@@ -853,7 +901,7 @@
 
       useEffect(() => {
         try {
-          localStorage.setItem('smfd_medtrack_live_items_v1', JSON.stringify(items));
+          localStorage.setItem('smfd_medtrack_live_items_v3', JSON.stringify(items));
         } catch {}
 
         if (isRemoteApplyRef.current) {
@@ -1369,7 +1417,7 @@
               onRestore={() => {
                 setItems(INITIAL_INVENTORY);
                 setShowSettings(false);
-                setToast('Restored sample items');
+                setToast('Restored Medical Bag baseline');
               }}
               onClose={() => setShowSettings(false)}
             />
@@ -1817,7 +1865,7 @@
               </div>
               <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
                 <button type="button" onClick={onClear} className="px-3 py-2 rounded-xl text-xs font-bold bg-red-950 text-red-300 border border-red-800">Clear All Items</button>
-                <button type="button" onClick={onRestore} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">Restore Sample Data</button>
+                <button type="button" onClick={onRestore} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">Restore Medical Bag Baseline</button>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
