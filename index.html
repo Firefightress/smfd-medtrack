@@ -7,7 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SMFD MedTrack" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20180%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230f2342%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23040c1a%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22180%22%20height%3D%22180%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%2290%22%20cy%3D%2290%22%20r%3D%2270%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%223.5%22%20opacity%3D%220.9%22%2F%3E%3Cg%20fill%3D%22%23ffffff%22%20stroke%3D%22%23040c1a%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%3E%3Cpolygon%20points%3D%2290%2C30%2096.3%2C43.2%20111%2C45.3%20100.4%2C55.6%20102.9%2C70.2%2090%2C63.3%2077.1%2C70.2%2079.6%2C55.6%2069%2C45.3%2083.7%2C43.2%22%2F%3E%3Cpolygon%20points%3D%2255.5%2C78%2060.8%2C88.8%2072.8%2C90.6%2064.1%2C99%2066.2%2C111%2055.5%2C105.3%2044.8%2C111%2046.9%2C99%2038.2%2C90.6%2050.2%2C88.8%22%2F%3E%3Cpolygon%20points%3D%22124.5%2C78%20129.8%2C88.8%20141.8%2C90.6%20133.1%2C99%20135.2%2C111%20124.5%2C105.3%20113.8%2C111%20115.9%2C99%20107.2%2C90.6%20119.2%2C88.8%22%2F%3E%3C%2Fg%3E%3Cpolyline%20points%3D%2224%2C126%2054%2C126%2066%2C108%2078%2C147%2091.5%2C87%20105%2C136.5%20115.5%2C126%20156%2C126%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%224.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="./mini%20logo.png" />
   <title>SMFD MedTrack — Signal Mountain Fire Rescue</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,7 +21,7 @@
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #020617;
+      background-color: #000000;
       color: #f8fafc;
       margin: 0;
     }
@@ -971,8 +972,8 @@
       };
 
       return (
-        <div className="min-h-screen bg-slate-950 text-slate-100 pb-24">
-          <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
+        <div className="min-h-screen bg-black text-slate-100 pb-24">
+          <header className="sticky top-0 z-30 bg-black/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
             <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
               <SmfdMedTrackLogo />
               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -1039,12 +1040,12 @@
           </header>
 
           {toast && (
-            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-2xl">
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-black border border-slate-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-2xl">
               {toast}
             </div>
           )}
 
-          <section className="bg-slate-900/60 border-b border-slate-800 px-3 sm:px-5 py-3">
+          <section className="bg-black border-b border-slate-800 px-3 sm:px-5 py-3">
             <div className="max-w-5xl mx-auto space-y-3">
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {APPARATUS_LIST.map((app) => {
@@ -1060,7 +1061,7 @@
                       className={`p-2.5 rounded-xl border text-left transition ${
                         active
                           ? 'bg-red-600/20 border-red-500 text-white'
-                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                          : 'bg-black border-slate-800 text-slate-300 hover:border-slate-700'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
@@ -1089,7 +1090,7 @@
                     className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap border ${
                       compartment === comp
                         ? 'bg-white text-slate-950 border-white'
-                        : 'bg-slate-900 text-slate-300 border-slate-800'
+                        : 'bg-black text-slate-300 border-slate-800'
                     }`}
                   >
                     {comp}
@@ -1108,7 +1109,7 @@
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={`Search ${currentApp.name} — ${compartment}...`}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black border border-slate-800 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                 />
               </div>
 
@@ -1128,7 +1129,7 @@
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border ${
                       filter === f.id
                         ? 'bg-red-600 text-white border-red-500'
-                        : 'bg-slate-900 text-slate-300 border-slate-800'
+                        : 'bg-black text-slate-300 border-slate-800'
                     }`}
                   >
                     {f.label}
@@ -1141,7 +1142,7 @@
           <main className="px-3 sm:px-5 py-2">
             <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
               {visibleItems.length === 0 ? (
-                <div className="col-span-full rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 p-8 text-center space-y-3">
+                <div className="col-span-full rounded-2xl border border-dashed border-slate-800 bg-black p-8 text-center space-y-3">
                   <PackageIcon className="w-9 h-9 text-slate-600 mx-auto" />
                   <div className="text-sm font-bold text-slate-300">No supplies in this view</div>
                   <button
@@ -1171,7 +1172,7 @@
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 sm:p-4 flex flex-col justify-between gap-3"
+                      className="rounded-2xl border border-slate-800 bg-black p-3.5 sm:p-4 flex flex-col justify-between gap-3"
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
@@ -1246,7 +1247,7 @@
             </div>
           </main>
 
-          <nav className="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-3 py-2.5">
+          <nav className="fixed bottom-0 inset-x-0 z-30 bg-black/95 backdrop-blur border-t border-slate-800 px-3 py-2.5">
             <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -1376,7 +1377,7 @@
 
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-lg font-black text-white">{initial ? 'Edit Item' : 'Add Supply Item'}</h3>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
@@ -1393,38 +1394,38 @@
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">Rig / Closet</label>
-                  <select value={app} onChange={(e) => setApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                  <select value={app} onChange={(e) => setApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white">
                     {APPARATUS_LIST.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">Bag / Section</label>
-                  <select value={comp} onChange={(e) => setComp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                  <select value={comp} onChange={(e) => setComp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white">
                     {appObj.compartments.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Item Name</label>
-                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., i-Gel Size 4, Narcan" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., i-Gel Size 4, Narcan" className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">Current Qty</label>
-                  <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                  <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">Par Level</label>
-                  <input type="number" min="1" value={par} onChange={(e) => setPar(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                  <input type="number" min="1" value={par} onChange={(e) => setPar(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
                 </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Expiration Date (Optional)</label>
-                <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Notes (Optional)</label>
-                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div className="flex items-center justify-between pt-2">
                 {initial ? (
@@ -1449,7 +1450,7 @@
       const [exp, setExp] = useState(item.expirationDate || '');
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-black text-white">Restock / Expiration</h3>
@@ -1462,11 +1463,11 @@
             <form onSubmit={(e) => { e.preventDefault(); onConfirm(item.id, qty, exp); }} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Quantity (Par: {item.par})</label>
-                <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Expiration Date</label>
-                <input type="date" value={exp} onChange={(e) => setExp(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="date" value={exp} onChange={(e) => setExp(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
@@ -1566,7 +1567,7 @@
 
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-lg font-black text-white">Take Photo / Log Supplies</h3>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
@@ -1577,13 +1578,13 @@
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Log To Rig / Closet</label>
-                <select value={targetApp} onChange={(e) => setTargetApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                <select value={targetApp} onChange={(e) => setTargetApp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white">
                   {APPARATUS_LIST.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Bag / Section</label>
-                <select value={targetComp} onChange={(e) => setTargetComp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                <select value={targetComp} onChange={(e) => setTargetComp(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white">
                   {targetAppObj.compartments.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
@@ -1607,7 +1608,7 @@
               )}
 
               {photoSrc && (
-                <div className="rounded-xl bg-slate-950 border border-slate-800 p-2">
+                <div className="rounded-xl bg-black border border-slate-800 p-2">
                   <img
                     src={photoSrc}
                     alt="Captured medical supply"
@@ -1626,7 +1627,7 @@
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={'Narcan 4mg Nasal Spray Exp 2026-12-01\nEpinephrine 0.3mg Exp 2027-05-01'}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white"
               />
               <button type="button" onClick={handleParse} className="mt-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700">
                 Parse Lines to Review
@@ -1639,12 +1640,12 @@
                   Ready to Log ({drafts.length})
                 </div>
                 {drafts.map((d) => (
-                  <div key={d.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs">
+                  <div key={d.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-black border border-slate-800 rounded-xl p-2 text-xs">
                     <input
                       type="text"
                       value={d.name}
                       onChange={(e) => updateDraftField(d.id, 'name', e.target.value)}
-                      className="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-semibold"
+                      className="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-lg bg-black border border-slate-700 text-white font-semibold"
                     />
                     <input
                       type="number"
@@ -1655,13 +1656,13 @@
                         updateDraftField(d.id, 'qty', val);
                         updateDraftField(d.id, 'par', val);
                       }}
-                      className="w-16 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                      className="w-16 px-2 py-1.5 rounded-lg bg-black border border-slate-700 text-white"
                     />
                     <input
                       type="date"
                       value={d.expirationDate}
                       onChange={(e) => updateDraftField(d.id, 'expirationDate', e.target.value)}
-                      className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                      className="px-2 py-1.5 rounded-lg bg-black border border-slate-700 text-white"
                     />
                     <button
                       type="button"
@@ -1719,7 +1720,7 @@
 
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-lg font-black text-white">Supply Officer Report</h3>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
@@ -1735,10 +1736,10 @@
                   setEmail(e.target.value);
                   onUpdateEmail(e.target.value);
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white"
               />
             </div>
-            <pre className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap max-h-48 overflow-y-auto">
+            <pre className="p-3 rounded-xl bg-black border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap max-h-48 overflow-y-auto">
               {summary}
             </pre>
             <div className="grid grid-cols-2 gap-2.5">
@@ -1770,7 +1771,7 @@
       const [draft, setDraft] = useState(settings);
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-lg font-black text-white">Settings</h3>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
@@ -1780,11 +1781,11 @@
             <form onSubmit={(e) => { e.preventDefault(); onSave({ ...draft, warningDays: Math.max(1, Number(draft.warningDays) || 30) }); }} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Warning Window (Days)</label>
-                <input type="number" min="1" value={draft.warningDays} onChange={(e) => setDraft({ ...draft, warningDays: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="number" min="1" value={draft.warningDays} onChange={(e) => setDraft({ ...draft, warningDays: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Supply Officer Email</label>
-                <input type="email" value={draft.supplyOfficerEmail} onChange={(e) => setDraft({ ...draft, supplyOfficerEmail: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input type="email" value={draft.supplyOfficerEmail} onChange={(e) => setDraft({ ...draft, supplyOfficerEmail: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
                 <button type="button" onClick={onClear} className="px-3 py-2 rounded-xl text-xs font-bold bg-red-950 text-red-300 border border-red-800">Clear All Items</button>
@@ -1821,7 +1822,7 @@
 
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-lg font-black text-white">Share SMFD MedTrack</h3>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
@@ -1832,7 +1833,7 @@
               Send this link to your crews so they can open it in Safari on their iPhone and tap <strong>Share &gt; Add to Home Screen</strong>:
             </p>
             <div className="flex items-center gap-2">
-              <input readOnly value={currentUrl} className="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200" />
+              <input readOnly value={currentUrl} className="flex-1 px-3 py-2.5 rounded-xl bg-black border border-slate-700 text-xs text-slate-200" />
               <button type="button" onClick={handleCopy} className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white">
                 <CopyIcon className="w-4 h-4" />
                 <span>Copy</span>
