@@ -47,7 +47,7 @@
     // ========================================================================
     const DEFAULT_SUPABASE_URL = 'https://mtwvpqowrfkxeipltrun.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
-    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v4';
+    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v5';
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
     const SIGNAL_MOUNTAIN_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -758,7 +758,7 @@
 
       const [cloudStatus, setCloudStatus] = useState('connecting');
       const [cloudError, setCloudError] = useState('');
-      const hasPulledInitialRef = useRef(false);
+      const hasPulledInitialRef = useRef(true);
       const isRemoteApplyRef = useRef(false);
 
       const supabaseRest = useMemo(() => {
@@ -904,16 +904,26 @@
           return;
         }
 
-        pullFromCloud(false);
-        const pollTimer = setInterval(() => pullFromCloud(false), 6000);
-        const onFocus = () => pullFromCloud(false);
-        window.addEventListener('focus', onFocus);
-
-        return () => {
-          clearInterval(pollTimer);
-          window.removeEventListener('focus', onFocus);
-        };
-      }, [supabaseRest, pullFromCloud]);
+        // Push current preloaded items to cloud without overwriting local preloaded list
+        (async () => {
+          try {
+            const existing = await supabaseRest.selectAll();
+            if (!Array.isArray(existing) || existing.length === 0) {
+              const rows = INITIAL_INVENTORY.map((it) => ({
+                id: it.id,
+                data: it,
+                updated_at: new Date().toISOString(),
+              }));
+              await supabaseRest.upsertRows(rows);
+            }
+            setCloudError('');
+            setCloudStatus('synced');
+          } catch (err) {
+            setCloudStatus('offline');
+            setCloudError(err?.message || 'Cloud error');
+          }
+        })();
+      }, [supabaseRest]);
 
       useEffect(() => {
         try {
