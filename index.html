@@ -47,6 +47,7 @@
     // ========================================================================
     const DEFAULT_SUPABASE_URL = 'https://mtwvpqowrfkxeipltrun.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
+    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v4';
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
     const SIGNAL_MOUNTAIN_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -739,7 +740,7 @@
     function App() {
       const [items, setItems] = useState(() => {
         try {
-          const saved = localStorage.getItem('smfd_medtrack_live_items_v3');
+          const saved = localStorage.getItem(INVENTORY_STORAGE_KEY);
           return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
         } catch {
           return INITIAL_INVENTORY;
@@ -845,15 +846,30 @@
 
           if (Array.isArray(data) && data.length > 0) {
             const cloudItems = data.map((row) => row.data).filter(Boolean);
-            isRemoteApplyRef.current = true;
-            setItems(cloudItems);
-            try {
-              localStorage.setItem('smfd_medtrack_live_items_v3', JSON.stringify(cloudItems));
-            } catch {}
+            const hasMedBagItems = cloudItems.some((it) => it.compartment === 'Medical Bag');
+            if (hasMedBagItems) {
+              isRemoteApplyRef.current = true;
+              setItems(cloudItems);
+              try {
+                localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(cloudItems));
+              } catch {}
+            } else {
+              const rows = INITIAL_INVENTORY.map((it) => ({
+                id: it.id,
+                data: it,
+                updated_at: new Date().toISOString(),
+              }));
+              await supabaseRest.upsertRows(rows);
+              isRemoteApplyRef.current = true;
+              setItems(INITIAL_INVENTORY);
+              try {
+                localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(INITIAL_INVENTORY));
+              } catch {}
+            }
           } else if (!hasPulledInitialRef.current) {
             const localItems = (() => {
               try {
-                const s = localStorage.getItem('smfd_medtrack_live_items_v3');
+                const s = localStorage.getItem(INVENTORY_STORAGE_KEY);
                 return s ? JSON.parse(s) : INITIAL_INVENTORY;
               } catch {
                 return INITIAL_INVENTORY;
@@ -901,7 +917,7 @@
 
       useEffect(() => {
         try {
-          localStorage.setItem('smfd_medtrack_live_items_v3', JSON.stringify(items));
+          localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(items));
         } catch {}
 
         if (isRemoteApplyRef.current) {
