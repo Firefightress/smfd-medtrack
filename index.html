@@ -47,6 +47,13 @@
     const DEFAULT_SUPABASE_URL = 'https://mtwvpqowrfkxeipltrun.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
     const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v8';
+    const STATION_IDS = ['Stn 1 Supply', 'Stn 2 Supply'];
+
+    function isStationLowOrRestockSoon(item, warningDays = 30) {
+      if (!STATION_IDS.includes(item.apparatus)) return false;
+      const st = getItemExpStatus(item, warningDays);
+      return item.qty <= item.par || st === 'expired' || st === 'expiring';
+    }
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
     const SIGNAL_MOUNTAIN_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -984,6 +991,7 @@
       const [showOfficer, setShowOfficer] = useState(false);
       const [showSettings, setShowSettings] = useState(false);
       const [showShare, setShowShare] = useState(false);
+      const [showStationRestock, setShowStationRestock] = useState(false);
 
       const pullFromCloud = React.useCallback(async (showFeedback = false) => {
         if (!supabaseRest) {
@@ -1142,6 +1150,28 @@
         return { expired, expiring, pending, low, alerts: expired + expiring + low };
       }, [items, settings.warningDays]);
 
+      const stationRestockItems = useMemo(() => {
+        return items.filter((item) => isStationLowOrRestockSoon(item, settings.warningDays));
+      }, [items, settings.warningDays]);
+
+      const handleRestockStationItem = (id) => {
+        setItems((prev) =>
+          prev.map((it) => {
+            if (it.id !== id) return it;
+            const targetQty = Math.max(Number(it.qty) || 0, Number(it.par) || 1);
+            const slots = normalizeUnitExpirations(it);
+            while (slots.length < targetQty) slots.push('');
+            return {
+              ...it,
+              qty: targetQty,
+              unitExpirations: slots,
+              expirationDate: getEarliestExpirationDate({ qty: targetQty, unitExpirations: slots }),
+            };
+          })
+        );
+        setToast('Restocked station supply to par');
+      };
+
       const visibleItems = useMemo(() => {
         return items.filter((item) => {
           if (item.apparatus !== apparatus) return false;
@@ -1278,6 +1308,19 @@
                   {counts.alerts > 0 && (
                     <span className="px-1.5 py-0.5 text-[11px] font-black rounded-full bg-white text-red-700">
                       {counts.alerts}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowStationRestock(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 transition"
+                >
+                  <WarehouseIcon className="w-4 h-4 text-amber-400" />
+                  <span className="hidden md:inline">Stn Restock</span>
+                  {stationRestockItems.length > 0 && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-black rounded-full bg-amber-400 text-slate-950">
+                      {stationRestockItems.length}
                     </span>
                   )}
                 </button>
@@ -1655,6 +1698,183 @@
               onToast={setToast}
             />
           )}
+
+          {showStationRestock && (
+            <StationRestockModal
+              items={stationRestockItems}
+              warningDays={settings.warningDays}
+              supplyOfficerEmail={settings.supplyOfficerEmail}
+              onRestockItem={handleRestockStationItem}
+              onOpenItemRestock={(it) => {
+                setShowStationRestock(false);
+                setRestocking(it);
+              }}
+              onClose={() => setShowStationRestock(false)}
+              onToast={setToast}
+            />
+          )}
+        </div>
+      );
+    }
+
+    function StationRestockModal({
+      items,
+      warningDays,
+      supplyOfficerEmail,
+      onRestockItem,
+      onOpenItemRestock,
+      onClose,
+      onToast,
+    }) {
+      const [stationFilter, setStationFilter] = useState('ALL');
+
+      const filtered = useMemo(() => {
+        if (stationFilter === 'ALL') return items;
+        return items.filter((it) => it.apparatus === stationFilter);
+      }, [items, stationFilter]);
+
+      const reportText = useMemo(() => {
+        if (!filtered.length) {
+          return 'Station supply rooms are currently stocked above par with no imminent expirations.';
+        }
+        return filtered
+          .map((it) => {
+            const st = getItemExpStatus(it, warningDays);
+            const expInfo = st === 'expired' ? ' [EXPIRED]' : st === 'expiring' ? ' [EXP SOON]' : '';
+            const lowInfo = it.qty < it.par ? ' [LOW]' : it.qty === it.par ? ' [AT PAR - WATCH]' : '';
+            return `• [${it.apparatus} - ${it.compartment}] ${it.name}: ${it.qty}/${it.par} par${lowInfo}${expInfo}`;
+          })
+          .join('\n');
+      }, [filtered, warningDays]);
+
+      const handleCopy = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = reportText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          onToast('Copied station restock list');
+        } catch {
+          onToast('Unable to copy list', 'warning');
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-lg font-black text-white">Running Low — Station Restock Soon</h3>
+                <p className="text-xs text-slate-400">
+                  Station 1 &amp; Station 2 supply rooms needing reorder or attention
+                </p>
+              </div>
+              <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {[
+                { id: 'ALL', label: `All Stations (${items.length})` },
+                { id: 'Stn 1 Supply', label: 'Station 1' },
+                { id: 'Stn 2 Supply', label: 'Station 2' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStationFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                    stationFilter === tab.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-black text-slate-300 border-slate-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="rounded-xl border border-slate-800 bg-black p-6 text-center text-xs text-slate-400">
+                No station items are running low or expiring soon right now.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                {filtered.map((it) => {
+                  const st = getItemExpStatus(it, warningDays);
+                  const isBelowPar = it.qty < it.par;
+                  return (
+                    <div
+                      key={it.id}
+                      className="rounded-xl border border-slate-800 bg-black p-3 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                            {it.apparatus}
+                          </span>
+                          <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+                            {it.name}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                          <span className={isBelowPar ? 'text-orange-400 font-bold' : 'text-amber-300 font-semibold'}>
+                            Qty: {it.qty} / {it.par} par
+                          </span>
+                          {(st === 'expired' || st === 'expiring') && (
+                            <span className="text-red-400 font-bold">
+                              {st === 'expired' ? '• Expired' : '• Expiring Soon'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isBelowPar && (
+                          <button
+                            type="button"
+                            onClick={() => onRestockItem(it.id)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white"
+                          >
+                            Fill Par
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenItemRestock(it)}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+              >
+                <CopyIcon className="w-4 h-4 text-sky-400" />
+                <span>Copy Restock List</span>
+              </button>
+
+              <a
+                href={`mailto:${encodeURIComponent(supplyOfficerEmail || '')}?subject=${encodeURIComponent('SMFD Station Supply Restock List')}&body=${encodeURIComponent(reportText)}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950"
+              >
+                <MailIcon className="w-4 h-4" />
+                <span>Email Supply List</span>
+              </a>
+            </div>
+          </div>
         </div>
       );
     }
