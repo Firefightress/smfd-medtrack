@@ -47,7 +47,7 @@
     // ========================================================================
     const DEFAULT_SUPABASE_URL = 'https://mtwvpqowrfkxeipltrun.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
-    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v5';
+    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v6';
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
     const SIGNAL_MOUNTAIN_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -424,9 +424,30 @@
       { name: 'Marker', qty: 1, par: 1, notes: 'Required • Top Exterior' },
     ];
 
+    const AIRWAY_BAG_TEMPLATE = [
+      { name: 'Nasal Cannula', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Infant Non-Rebreather', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Pediatric Non-Rebreather', qty: 2, par: 2, notes: 'Required' },
+      { name: 'Adult Non-Rebreather', qty: 2, par: 2, notes: 'Required' },
+      { name: 'i-Gel Size 3 (30-60kg)', qty: 1, par: 1, notes: 'Required' },
+      { name: 'i-Gel Size 4 (50-90kg)', qty: 1, par: 1, notes: 'Required' },
+      { name: 'i-Gel Size 5 (90+kg)', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Adult BVM', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Pediatric BVM', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Infant BVM', qty: 1, par: 1, notes: 'Required' },
+      { name: 'O2 Tank', qty: 1, par: 1, notes: 'Required' },
+      { name: 'O2 Regulator', qty: 1, par: 1, notes: 'Required' },
+      { name: 'O2 Wrench', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Oral Airway Kit (40mm–100mm, 1 each)', qty: 7, par: 7, notes: 'Required • 40, 50, 60, 70, 80, 90, 100mm (1 ea)' },
+      { name: 'Emesis Bag', qty: 2, par: 2, notes: 'Required • Main' },
+      { name: 'Nebulizer', qty: 1, par: 1, notes: 'Required' },
+      { name: 'Nasopharyngeal Airway Kit (24, 28, 30, 32, 34 Fr)', qty: 5, par: 5, notes: 'Required • Left Pocket • 1 each size' },
+    ];
+
     const buildInitialInventory = () => {
       const rigs = ['E1', 'E2', 'L1', 'Squad 1'];
       const medBagItems = [];
+      const airwayBagItems = [];
 
       for (const rig of rigs) {
         MEDICAL_BAG_TEMPLATE.forEach((tpl, idx) => {
@@ -441,11 +462,24 @@
             notes: tpl.notes,
           });
         });
+
+        AIRWAY_BAG_TEMPLATE.forEach((tpl, idx) => {
+          airwayBagItems.push({
+            id: `airwaybag-${rig}-${idx + 1}`,
+            apparatus: rig,
+            compartment: 'Airway Bag',
+            name: tpl.name,
+            qty: tpl.qty,
+            par: tpl.par,
+            expirationDate: '',
+            notes: tpl.notes,
+          });
+        });
       }
 
       return [
         ...medBagItems,
-        { id: 'airway-1', apparatus: 'E1', compartment: 'Airway Bag', name: 'i-gel Supraglottic Airway (Size 4)', qty: 2, par: 2, expirationDate: '', notes: '' },
+        ...airwayBagItems,
         { id: 'stn-1', apparatus: 'Stn 1 Supply', compartment: 'Medications', name: 'Oral Glucose 15g Tube', qty: 6, par: 6, expirationDate: '', notes: '' },
         { id: 'stn-2', apparatus: 'Stn 2 Supply', compartment: 'General Stock', name: 'Adult C-Collar', qty: 4, par: 4, expirationDate: '', notes: '' },
       ];
