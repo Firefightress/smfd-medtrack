@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -47,7 +46,7 @@
     // ========================================================================
     const DEFAULT_SUPABASE_URL = 'https://mtwvpqowrfkxeipltrun.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
-    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v6';
+    const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v8';
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
     const SIGNAL_MOUNTAIN_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -62,7 +61,7 @@
       <g fill="#ffffff" stroke="#040c1a" stroke-width="2" stroke-linejoin="round">
         <polygon points="60,20 64.2,28.8 74,30.2 66.9,37.1 68.6,46.8 60,42.2 51.4,46.8 53.1,37.1 46,30.2 55.8,28.8"/>
         <polygon points="37,52 40.5,59.2 48.5,60.4 42.7,66 44.1,74 37,70.2 29.9,74 31.3,66 25.5,60.4 33.5,59.2"/>
-        <polygon points="83,52 86.5,59.2 94.5,60.4 88.7,66 90.1,74 83,70.2 75.9,74 77.3,66 71.5,60.4 79.5,59.2"/>
+        <polygon points="83,52 86.5,60.4 94.5,60.4 88.7,66 90.1,74 83,70.2 75.9,74 77.3,66 71.5,60.4 79.5,59.2"/>
       </g>
       <polyline
         points="16,84 36,84 44,72 52,98 61,58 70,91 77,84 104,84"
@@ -84,8 +83,6 @@
 
     const EMBLEM_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SIGNAL_MOUNTAIN_BADGE_SVG)}`;
 
-    // Build a real PNG touch icon from the badge SVG so iOS Safari has a raster
-    // PNG image even before ./apple-touch-icon.png or ./mini logo.png is uploaded.
     (() => {
       try {
         const canvas = document.createElement('canvas');
@@ -345,13 +342,114 @@
     }
 
     // ========================================================================
-    // DATA & HELPERS
+    // PER-UNIT EXPIRATION HELPERS
+    // ========================================================================
+    function normalizeUnitExpirations(item) {
+      const targetLen = Math.max(1, Number(item.par) || Number(item.qty) || 1);
+      const rawArr = Array.isArray(item.unitExpirations) ? item.unitExpirations : [];
+      const fallback = item.expirationDate || '';
+      const result = [];
+      for (let i = 0; i < targetLen; i++) {
+        if (i < rawArr.length) {
+          result.push(rawArr[i] || '');
+        } else if (i === 0 && fallback) {
+          result.push(fallback);
+        } else {
+          result.push('');
+        }
+      }
+      return result;
+    }
+
+    function getActiveUnitDates(item) {
+      const slots = normalizeUnitExpirations(item);
+      const activeCount = Math.max(0, Number(item.qty) || 0);
+      if (activeCount === 0) return [];
+      return slots.slice(0, Math.min(activeCount, slots.length));
+    }
+
+    function getEarliestExpirationDate(item) {
+      const dates = getActiveUnitDates(item).filter(Boolean).sort();
+      return dates.length > 0 ? dates[0] : (item.expirationDate || '');
+    }
+
+    function getDaysUntil(expDate) {
+      if (!expDate) return null;
+      const [y, m, d] = expDate.split('-').map(Number);
+      if (!y || !m || !d) return null;
+      const expUtc = Date.UTC(y, m - 1, d);
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((expUtc - todayUtc) / 86400000);
+    }
+
+    function getSingleDateStatus(expDate, warningDays = 30) {
+      const days = getDaysUntil(expDate);
+      if (days === null) return 'pending';
+      if (days < 0) return 'expired';
+      if (days <= warningDays) return 'expiring';
+      return 'ok';
+    }
+
+    function getItemExpStatus(item, warningDays = 30) {
+      const dates = getActiveUnitDates(item);
+      if (dates.length === 0) {
+        return getSingleDateStatus(item.expirationDate, warningDays);
+      }
+      let hasExpired = false;
+      let hasExpiring = false;
+      let hasPending = false;
+      for (const d of dates) {
+        const st = getSingleDateStatus(d, warningDays);
+        if (st === 'expired') hasExpired = true;
+        else if (st === 'expiring') hasExpiring = true;
+        else if (st === 'pending') hasPending = true;
+      }
+      if (hasExpired) return 'expired';
+      if (hasExpiring) return 'expiring';
+      if (hasPending) return 'pending';
+      return 'ok';
+    }
+
+    function getItemBadge(item, warningDays = 30) {
+      const slots = getActiveUnitDates(item);
+      const dated = slots.filter(Boolean).sort();
+      const missingCount = slots.filter((d) => !d).length;
+
+      if (dated.length === 0) {
+        return {
+          label: slots.length > 1 ? `NO EXP DATES (${slots.length} units)` : 'NO EXP DATE',
+          status: 'pending',
+        };
+      }
+
+      const earliest = dated[0];
+      const days = getDaysUntil(earliest);
+      const suffix = missingCount > 0 ? ` • ${missingCount} unset` : '';
+
+      if (days < 0) {
+        return { label: `EXPIRED (${Math.abs(days)}d ago)${suffix}`, status: 'expired' };
+      }
+      if (days === 0) {
+        return { label: `EXPIRES TODAY${suffix}`, status: 'expiring' };
+      }
+      if (days <= warningDays) {
+        return { label: `EXP IN ${days}d${suffix}`, status: 'expiring' };
+      }
+      return {
+        label: slots.length > 1 ? `NEXT EXP ${earliest}${suffix}` : `EXP ${earliest}`,
+        status: missingCount > 0 ? 'pending' : 'ok',
+      };
+    }
+
+    // ========================================================================
+    // DATA & TEMPLATES
     // ========================================================================
     const APPARATUS_LIST = [
-      { id: 'E1', name: 'Engine 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
-      { id: 'E2', name: 'Engine 2', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
-      { id: 'L1', name: 'Ladder 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
-      { id: 'Squad 1', name: 'Squad 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag'] },
+      { id: 'E1', name: 'Engine 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag', 'AED / LifePak 1000'] },
+      { id: 'E2', name: 'Engine 2', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag', 'AED / LifePak 1000'] },
+      { id: 'L1', name: 'Ladder 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag', 'AED / LifePak 1000'] },
+      { id: 'Squad 1', name: 'Squad 1', type: 'apparatus', compartments: ['Medical Bag', 'Airway Bag', 'AED / LifePak 1000'] },
       { id: 'Stn 1 Supply', name: 'Station 1 Supply', type: 'closet', compartments: ['All Stock', 'Medications', 'Airway & Trauma', 'General Stock'] },
       { id: 'Stn 2 Supply', name: 'Station 2 Supply', type: 'closet', compartments: ['All Stock', 'Medications', 'Airway & Trauma', 'General Stock'] },
     ];
@@ -444,10 +542,17 @@
       { name: 'Nasopharyngeal Airway Kit (24, 28, 30, 32, 34 Fr)', qty: 5, par: 5, notes: 'Required • Left Pocket • 1 each size' },
     ];
 
+    const AED_CASE_TEMPLATE = [
+      { name: 'Adult AED Pads', qty: 2, par: 2, notes: 'Required • AED Case (LifePak 1000)' },
+      { name: 'Infant/Child AED Pads', qty: 1, par: 1, notes: 'Required • AED Case (LifePak 1000)' },
+      { name: 'Battery (In good working order)', qty: 1, par: 1, notes: 'Required • AED Case (LifePak 1000)' },
+    ];
+
     const buildInitialInventory = () => {
       const rigs = ['E1', 'E2', 'L1', 'Squad 1'];
       const medBagItems = [];
       const airwayBagItems = [];
+      const aedCaseItems = [];
 
       for (const rig of rigs) {
         MEDICAL_BAG_TEMPLATE.forEach((tpl, idx) => {
@@ -459,6 +564,7 @@
             qty: tpl.qty,
             par: tpl.par,
             expirationDate: '',
+            unitExpirations: Array(tpl.par).fill(''),
             notes: tpl.notes,
           });
         });
@@ -472,6 +578,21 @@
             qty: tpl.qty,
             par: tpl.par,
             expirationDate: '',
+            unitExpirations: Array(tpl.par).fill(''),
+            notes: tpl.notes,
+          });
+        });
+
+        AED_CASE_TEMPLATE.forEach((tpl, idx) => {
+          aedCaseItems.push({
+            id: `aedcase-${rig}-${idx + 1}`,
+            apparatus: rig,
+            compartment: 'AED / LifePak 1000',
+            name: tpl.name,
+            qty: tpl.qty,
+            par: tpl.par,
+            expirationDate: '',
+            unitExpirations: Array(tpl.par).fill(''),
             notes: tpl.notes,
           });
         });
@@ -480,39 +601,13 @@
       return [
         ...medBagItems,
         ...airwayBagItems,
-        { id: 'stn-1', apparatus: 'Stn 1 Supply', compartment: 'Medications', name: 'Oral Glucose 15g Tube', qty: 6, par: 6, expirationDate: '', notes: '' },
-        { id: 'stn-2', apparatus: 'Stn 2 Supply', compartment: 'General Stock', name: 'Adult C-Collar', qty: 4, par: 4, expirationDate: '', notes: '' },
+        ...aedCaseItems,
+        { id: 'stn-1', apparatus: 'Stn 1 Supply', compartment: 'Medications', name: 'Oral Glucose 15g Tube', qty: 6, par: 6, expirationDate: '', unitExpirations: Array(6).fill(''), notes: '' },
+        { id: 'stn-2', apparatus: 'Stn 2 Supply', compartment: 'General Stock', name: 'Adult C-Collar', qty: 4, par: 4, expirationDate: '', unitExpirations: Array(4).fill(''), notes: '' },
       ];
     };
 
     const INITIAL_INVENTORY = buildInitialInventory();
-
-    function getDaysUntil(expDate) {
-      if (!expDate) return null;
-      const [y, m, d] = expDate.split('-').map(Number);
-      if (!y || !m || !d) return null;
-      const expUtc = Date.UTC(y, m - 1, d);
-      const now = new Date();
-      const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-      return Math.round((expUtc - todayUtc) / 86400000);
-    }
-
-    function getExpStatus(expDate, warningDays = 30) {
-      const days = getDaysUntil(expDate);
-      if (days === null) return 'pending';
-      if (days < 0) return 'expired';
-      if (days <= warningDays) return 'expiring';
-      return 'ok';
-    }
-
-    function getBadge(expDate, warningDays = 30) {
-      const days = getDaysUntil(expDate);
-      if (days === null) return { label: 'NO EXP DATE', status: 'pending' };
-      if (days < 0) return { label: `EXPIRED (${Math.abs(days)}d ago)`, status: 'expired' };
-      if (days === 0) return { label: 'EXPIRES TODAY', status: 'expiring' };
-      if (days <= warningDays) return { label: `EXP IN ${days}d`, status: 'expiring' };
-      return { label: `EXP ${expDate}`, status: 'ok' };
-    }
 
     function normalizeDetectedDate(rawDate) {
       if (!rawDate) return '';
@@ -598,7 +693,7 @@
         'amiodarone', 'aspirin', 'atropine', 'dextrose', 'diphenhydramine',
         'fentanyl', 'glucagon', 'glucose', 'ipratropium', 'ketorolac',
         'lidocaine', 'midazolam', 'morphine', 'nitroglycerin', 'ondansetron',
-        'zofran', 'oxygen', 'i-gel', 'igel', 'tourniquet', 'gauze',
+        'zofran', 'oxygen', 'i-gel', 'igel', 'tourniquet', 'gauze', 'aed',
       ];
 
       const doseMatches = [];
@@ -662,6 +757,7 @@
           par: 1,
           compartment: '',
           expirationDate,
+          unitExpirations: [expirationDate],
           notes: '',
         },
       ];
@@ -709,6 +805,9 @@
           name = name.replace(/^[-:,.\s]+|[-:,.\s]+$/g, '').trim();
           if (!name) return null;
 
+          const unitExpirations = Array(qty).fill('');
+          if (expirationDate) unitExpirations[0] = expirationDate;
+
           return {
             id: `draft-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
             name,
@@ -716,6 +815,7 @@
             par: qty,
             compartment: defaultComp,
             expirationDate,
+            unitExpirations,
             notes: '',
           };
         })
@@ -723,30 +823,39 @@
     }
 
     function exportICS(items, warningDays = 30) {
-      const dated = items.filter((i) => i.expirationDate);
-      if (!dated.length) return false;
-
+      const events = [];
       const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      const events = dated.map((item, idx) => {
-        const start = item.expirationDate.replace(/-/g, '');
-        const [y, m, d] = item.expirationDate.split('-').map(Number);
-        const end = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().split('T')[0].replace(/-/g, '');
-        const summary = `[SMFD Exp] ${item.apparatus} (${item.compartment}): ${item.name}`;
-        return [
-          'BEGIN:VEVENT',
-          `UID:smfd-${item.id}-${idx}@signalmountainfire.org`,
-          `DTSTAMP:${stamp}`,
-          `DTSTART;VALUE=DATE:${start}`,
-          `DTEND;VALUE=DATE:${end}`,
-          `SUMMARY:${summary.replace(/,/g, '\\,')}`,
-          'BEGIN:VALARM',
-          'ACTION:DISPLAY',
-          `DESCRIPTION:${summary.replace(/,/g, '\\,')}`,
-          `TRIGGER:-P${warningDays}D`,
-          'END:VALARM',
-          'END:VEVENT',
-        ].join('\r\n');
+
+      items.forEach((item) => {
+        const slots = getActiveUnitDates(item);
+        const totalUnits = slots.length;
+        slots.forEach((expDate, unitIdx) => {
+          if (!expDate) return;
+          const start = expDate.replace(/-/g, '');
+          const [y, m, d] = expDate.split('-').map(Number);
+          const end = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().split('T')[0].replace(/-/g, '');
+          const unitLabel = totalUnits > 1 ? ` (Unit ${unitIdx + 1} of ${totalUnits})` : '';
+          const summary = `[SMFD Exp] ${item.apparatus} (${item.compartment}): ${item.name}${unitLabel}`;
+          events.push(
+            [
+              'BEGIN:VEVENT',
+              `UID:smfd-${item.id}-u${unitIdx}@signalmountainfire.org`,
+              `DTSTAMP:${stamp}`,
+              `DTSTART;VALUE=DATE:${start}`,
+              `DTEND;VALUE=DATE:${end}`,
+              `SUMMARY:${summary.replace(/,/g, '\\,')}`,
+              'BEGIN:VALARM',
+              'ACTION:DISPLAY',
+              `DESCRIPTION:${summary.replace(/,/g, '\\,')}`,
+              `TRIGGER:-P${warningDays}D`,
+              'END:VALARM',
+              'END:VEVENT',
+            ].join('\r\n')
+          );
+        });
       });
+
+      if (!events.length) return false;
 
       const ics = [
         'BEGIN:VCALENDAR',
@@ -775,7 +884,14 @@
       const [items, setItems] = useState(() => {
         try {
           const saved = localStorage.getItem(INVENTORY_STORAGE_KEY);
-          return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            return parsed.map((it) => ({
+              ...it,
+              unitExpirations: normalizeUnitExpirations(it),
+            }));
+          }
+          return INITIAL_INVENTORY;
         } catch {
           return INITIAL_INVENTORY;
         }
@@ -879,7 +995,13 @@
           setCloudError('');
 
           if (Array.isArray(data) && data.length > 0) {
-            const cloudItems = data.map((row) => row.data).filter(Boolean);
+            const cloudItems = data
+              .map((row) => row.data)
+              .filter(Boolean)
+              .map((it) => ({
+                ...it,
+                unitExpirations: normalizeUnitExpirations(it),
+              }));
             const hasMedBagItems = cloudItems.some((it) => it.compartment === 'Medical Bag');
             if (hasMedBagItems) {
               isRemoteApplyRef.current = true;
@@ -899,23 +1021,6 @@
               try {
                 localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(INITIAL_INVENTORY));
               } catch {}
-            }
-          } else if (!hasPulledInitialRef.current) {
-            const localItems = (() => {
-              try {
-                const s = localStorage.getItem(INVENTORY_STORAGE_KEY);
-                return s ? JSON.parse(s) : INITIAL_INVENTORY;
-              } catch {
-                return INITIAL_INVENTORY;
-              }
-            })();
-            if (Array.isArray(localItems) && localItems.length > 0) {
-              const rows = localItems.map((it) => ({
-                id: it.id,
-                data: it,
-                updated_at: new Date().toISOString(),
-              }));
-              await supabaseRest.upsertRows(rows);
             }
           }
 
@@ -938,7 +1043,6 @@
           return;
         }
 
-        // Push current preloaded items to cloud without overwriting local preloaded list
         (async () => {
           try {
             const existing = await supabaseRest.selectAll();
@@ -1029,7 +1133,7 @@
         let pending = 0;
         let low = 0;
         for (const item of items) {
-          const st = getExpStatus(item.expirationDate, settings.warningDays);
+          const st = getItemExpStatus(item, settings.warningDays);
           if (st === 'expired') expired++;
           else if (st === 'expiring') expiring++;
           else if (st === 'pending') pending++;
@@ -1044,7 +1148,7 @@
           if (currentApp.type === 'apparatus' || compartment !== 'All Stock') {
             if (item.compartment !== compartment) return false;
           }
-          const st = getExpStatus(item.expirationDate, settings.warningDays);
+          const st = getItemExpStatus(item, settings.warningDays);
           const isLow = item.qty < item.par;
           if (filter === 'expired' && st !== 'expired') return false;
           if (filter === 'expiring' && st !== 'expiring') return false;
@@ -1058,12 +1162,31 @@
 
       const adjustQty = (id, delta) => {
         setItems((prev) =>
-          prev.map((it) => (it.id === id ? { ...it, qty: Math.max(0, it.qty + delta) } : it))
+          prev.map((it) => {
+            if (it.id !== id) return it;
+            const nextQty = Math.max(0, it.qty + delta);
+            const neededLen = Math.max(it.par || 1, nextQty);
+            const currentSlots = normalizeUnitExpirations(it);
+            while (currentSlots.length < neededLen) currentSlots.push('');
+            return {
+              ...it,
+              qty: nextQty,
+              unitExpirations: currentSlots,
+              expirationDate: getEarliestExpirationDate({ ...it, qty: nextQty, unitExpirations: currentSlots }),
+            };
+          })
         );
       };
 
       const saveItem = (data) => {
         if (!data.name.trim()) return;
+        const cleanQty = Math.max(0, Number(data.qty) || 0);
+        const cleanPar = Math.max(1, Number(data.par) || 1);
+        const slotCount = Math.max(cleanPar, cleanQty, 1);
+        const rawSlots = Array.isArray(data.unitExpirations) ? data.unitExpirations : [];
+        const unitExpirations = Array.from({ length: slotCount }, (_, i) => rawSlots[i] || '');
+        const earliestExp = getEarliestExpirationDate({ qty: cleanQty, unitExpirations });
+
         if (editing) {
           setItems((prev) =>
             prev.map((it) =>
@@ -1072,8 +1195,10 @@
                     ...it,
                     ...data,
                     name: data.name.trim(),
-                    qty: Math.max(0, Number(data.qty) || 0),
-                    par: Math.max(1, Number(data.par) || 1),
+                    qty: cleanQty,
+                    par: cleanPar,
+                    unitExpirations,
+                    expirationDate: earliestExp,
                   }
                 : it
             )
@@ -1089,9 +1214,10 @@
             apparatus: data.apparatus || apparatus,
             compartment: data.compartment || compartment,
             name: data.name.trim(),
-            qty: Math.max(0, Number(data.qty) || 0),
-            par: Math.max(1, Number(data.par) || 1),
-            expirationDate: data.expirationDate || '',
+            qty: cleanQty,
+            par: cleanPar,
+            unitExpirations,
+            expirationDate: earliestExp,
             notes: (data.notes || '').trim(),
           },
           ...prev,
@@ -1187,8 +1313,8 @@
                 {APPARATUS_LIST.map((app) => {
                   const active = app.id === apparatus;
                   const appItems = items.filter((i) => i.apparatus === app.id);
-                  const hasExp = appItems.some((i) => getExpStatus(i.expirationDate, settings.warningDays) === 'expired');
-                  const hasSoon = appItems.some((i) => getExpStatus(i.expirationDate, settings.warningDays) === 'expiring');
+                  const hasExp = appItems.some((i) => getItemExpStatus(i, settings.warningDays) === 'expired');
+                  const hasSoon = appItems.some((i) => getItemExpStatus(i, settings.warningDays) === 'expiring');
                   return (
                     <button
                       key={app.id}
@@ -1294,8 +1420,10 @@
                 </div>
               ) : (
                 visibleItems.map((item) => {
-                  const badge = getBadge(item.expirationDate, settings.warningDays);
+                  const badge = getItemBadge(item, settings.warningDays);
                   const isLow = item.qty < item.par;
+                  const unitSlots = normalizeUnitExpirations(item);
+                  const showPerUnitPills = unitSlots.length > 1;
                   const badgeStyle =
                     badge.status === 'expired'
                       ? 'bg-red-600 text-white'
@@ -1328,6 +1456,7 @@
                             <EditIcon className="w-4 h-4" />
                           </button>
                         </div>
+
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
@@ -1343,6 +1472,35 @@
                             </span>
                           )}
                         </div>
+
+                        {showPerUnitPills && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {unitSlots.map((uDate, idx) => {
+                              const uSt = getSingleDateStatus(uDate, settings.warningDays);
+                              const isMissingUnit = idx >= item.qty;
+                              const pillColor = isMissingUnit
+                                ? 'bg-slate-900 text-slate-500 border-slate-800'
+                                : uSt === 'expired'
+                                  ? 'bg-red-950/80 text-red-300 border-red-700/70'
+                                  : uSt === 'expiring'
+                                    ? 'bg-amber-950/80 text-amber-300 border-amber-700/70'
+                                    : uSt === 'ok'
+                                      ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60'
+                                      : 'bg-slate-900 text-sky-300 border-slate-800';
+
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setRestocking(item)}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition hover:opacity-90 ${pillColor}`}
+                                >
+                                  #{idx + 1}: {isMissingUnit ? 'Missing' : uDate || 'Set Exp'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
@@ -1373,7 +1531,7 @@
                           onClick={() => setRestocking(item)}
                           className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
                         >
-                          {badge.status === 'pending' ? 'Set Exp Date' : 'Restock / Exp'}
+                          {unitSlots.length > 1 ? `Set ${unitSlots.length} Exp Dates` : badge.status === 'pending' ? 'Set Exp Date' : 'Restock / Exp'}
                         </button>
                       </div>
                     </div>
@@ -1425,14 +1583,22 @@
             <RestockModal
               item={restocking}
               onClose={() => setRestocking(null)}
-              onConfirm={(id, qty, expirationDate) => {
+              onConfirm={(id, qty, unitExpirations) => {
                 setItems((prev) =>
-                  prev.map((it) =>
-                    it.id === id ? { ...it, qty: Math.max(0, Number(qty) || 0), expirationDate } : it
-                  )
+                  prev.map((it) => {
+                    if (it.id !== id) return it;
+                    const cleanQty = Math.max(0, Number(qty) || 0);
+                    const earliest = getEarliestExpirationDate({ qty: cleanQty, unitExpirations });
+                    return {
+                      ...it,
+                      qty: cleanQty,
+                      unitExpirations,
+                      expirationDate: earliest,
+                    };
+                  })
                 );
                 setRestocking(null);
-                setToast('Updated stock & expiration');
+                setToast('Updated stock & unit expiration dates');
               }}
             />
           )}
@@ -1477,7 +1643,7 @@
               onRestore={() => {
                 setItems(INITIAL_INVENTORY);
                 setShowSettings(false);
-                setToast('Restored Medical Bag baseline');
+                setToast('Restored baseline inventory');
               }}
               onClose={() => setShowSettings(false)}
             />
@@ -1503,13 +1669,28 @@
       const [name, setName] = useState(initial?.name || '');
       const [qty, setQty] = useState(initial?.qty ?? 1);
       const [par, setPar] = useState(initial?.par ?? 1);
-      const [expirationDate, setExpirationDate] = useState(initial?.expirationDate || '');
+      const [unitExpirations, setUnitExpirations] = useState(() =>
+        initial ? normalizeUnitExpirations(initial) : ['']
+      );
       const [notes, setNotes] = useState(initial?.notes || '');
 
       useEffect(() => {
         const nextObj = APPARATUS_LIST.find((a) => a.id === app) || APPARATUS_LIST[0];
         if (!nextObj.compartments.includes(comp)) setComp(nextObj.compartments[0]);
       }, [app, comp]);
+
+      useEffect(() => {
+        const needed = Math.max(1, Number(par) || 1, Number(qty) || 0);
+        setUnitExpirations((prev) => {
+          const next = [...prev];
+          while (next.length < needed) next.push('');
+          return next.slice(0, needed);
+        });
+      }, [par, qty]);
+
+      const updateSlot = (idx, val) => {
+        setUnitExpirations((prev) => prev.map((d, i) => (i === idx ? val : d)));
+      };
 
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -1523,7 +1704,7 @@
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                onSave({ apparatus: app, compartment: comp, name, qty, par, expirationDate, notes });
+                onSave({ apparatus: app, compartment: comp, name, qty, par, unitExpirations, notes });
               }}
               className="space-y-3"
             >
@@ -1543,7 +1724,7 @@
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Item Name</label>
-                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., i-Gel Size 4, Narcan" className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
+                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Adult AED Pads, Narcan" className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1555,10 +1736,37 @@
                   <input type="number" min="1" value={par} onChange={(e) => setPar(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">Expiration Date (Optional)</label>
-                <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
+
+              <div className="space-y-2 pt-1">
+                <label className="block text-xs font-bold text-slate-300">
+                  Individual Unit Expiration Dates ({unitExpirations.length} {unitExpirations.length === 1 ? 'unit' : 'units'})
+                </label>
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {unitExpirations.map((uDate, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="text-xs font-extrabold text-slate-400 w-16 shrink-0">
+                        Unit #{idx + 1}
+                      </span>
+                      <input
+                        type="date"
+                        value={uDate}
+                        onChange={(e) => updateSlot(idx, e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-xl bg-black border border-slate-700 text-sm text-white"
+                      />
+                      {uDate && (
+                        <button
+                          type="button"
+                          onClick={() => updateSlot(idx, '')}
+                          className="text-xs text-slate-400 hover:text-white px-2"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Notes (Optional)</label>
                 <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
@@ -1582,32 +1790,85 @@
     }
 
     function RestockModal({ item, onClose, onConfirm }) {
-      const [qty, setQty] = useState(item.par);
-      const [exp, setExp] = useState(item.expirationDate || '');
+      const [qty, setQty] = useState(item.qty);
+      const [unitExpirations, setUnitExpirations] = useState(() => normalizeUnitExpirations(item));
+
+      useEffect(() => {
+        const needed = Math.max(1, Number(item.par) || 1, Number(qty) || 0);
+        setUnitExpirations((prev) => {
+          const next = [...prev];
+          while (next.length < needed) next.push('');
+          return next.slice(0, needed);
+        });
+      }, [qty, item.par]);
+
+      const updateSlot = (idx, val) => {
+        setUnitExpirations((prev) => prev.map((d, i) => (i === idx ? val : d)));
+      };
+
       return (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-black border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4">
+          <div className="bg-black border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <h3 className="text-base font-black text-white">Restock / Expiration</h3>
-                <p className="text-xs text-slate-400">{item.name}</p>
+                <h3 className="text-base font-black text-white">Restock / Unit Expiration Dates</h3>
+                <p className="text-xs text-slate-400">{item.name} • {item.apparatus}</p>
               </div>
               <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white">
                 <CloseIcon className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); onConfirm(item.id, qty, exp); }} className="space-y-3">
+            <form onSubmit={(e) => { e.preventDefault(); onConfirm(item.id, qty, unitExpirations); }} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">Quantity (Par: {item.par})</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-300">Quantity On Hand (Par: {item.par})</label>
+                  <button
+                    type="button"
+                    onClick={() => setQty(item.par)}
+                    className="text-[11px] font-bold text-emerald-400 hover:underline"
+                  >
+                    Fill to Par ({item.par})
+                  </button>
+                </div>
                 <input type="number" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">Expiration Date</label>
-                <input type="date" value={exp} onChange={(e) => setExp(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-slate-700 text-sm text-white" />
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-300">
+                  Expiration Date for Each Individual Unit
+                </label>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {unitExpirations.map((uDate, idx) => {
+                    const isStocked = idx < Number(qty);
+                    return (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className={`text-xs font-extrabold w-20 shrink-0 ${isStocked ? 'text-white' : 'text-slate-500'}`}>
+                          Unit #{idx + 1} {!isStocked ? '(Empty)' : ''}
+                        </span>
+                        <input
+                          type="date"
+                          value={uDate}
+                          onChange={(e) => updateSlot(idx, e.target.value)}
+                          className="flex-1 px-3 py-2 rounded-xl bg-black border border-slate-700 text-sm text-white"
+                        />
+                        {uDate && (
+                          <button
+                            type="button"
+                            onClick={() => updateSlot(idx, '')}
+                            className="text-xs text-slate-400 hover:text-white px-1.5"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
-                <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white">Confirm</button>
+                <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white">Save All Dates</button>
               </div>
             </form>
           </div>
@@ -1693,7 +1954,21 @@
 
       const updateDraftField = (id, field, value) => {
         setDrafts((prev) =>
-          prev.map((d) => (d.id === id ? { ...d, [field]: value } : d))
+          prev.map((d) => {
+            if (d.id !== id) return d;
+            if (field === 'qty') {
+              const val = Math.max(1, Number(value) || 1);
+              const slots = Array.isArray(d.unitExpirations) ? [...d.unitExpirations] : [];
+              while (slots.length < val) slots.push('');
+              return { ...d, qty: val, par: val, unitExpirations: slots.slice(0, val) };
+            }
+            if (field === 'expirationDate') {
+              const slots = Array.isArray(d.unitExpirations) ? [...d.unitExpirations] : Array(d.qty).fill('');
+              slots[0] = value;
+              return { ...d, expirationDate: value, unitExpirations: slots };
+            }
+            return { ...d, [field]: value };
+          })
         );
       };
 
@@ -1787,11 +2062,7 @@
                       type="number"
                       min="1"
                       value={d.qty}
-                      onChange={(e) => {
-                        const val = Math.max(1, Number(e.target.value) || 1);
-                        updateDraftField(d.id, 'qty', val);
-                        updateDraftField(d.id, 'par', val);
-                      }}
+                      onChange={(e) => updateDraftField(d.id, 'qty', e.target.value)}
                       className="w-16 px-2 py-1.5 rounded-lg bg-black border border-slate-700 text-white"
                     />
                     <input
@@ -1820,16 +2091,21 @@
                 disabled={!drafts.length}
                 onClick={() =>
                   onImport(
-                    drafts.map((d) => ({
-                      id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                      apparatus: targetApp,
-                      compartment: targetComp,
-                      name: d.name,
-                      qty: d.qty,
-                      par: d.par,
-                      expirationDate: d.expirationDate || '',
-                      notes: photoSrc ? 'Logged from photo' : '',
-                    })),
+                    drafts.map((d) => {
+                      const slots = Array.isArray(d.unitExpirations) ? d.unitExpirations : Array(d.qty).fill('');
+                      if (d.expirationDate && !slots[0]) slots[0] = d.expirationDate;
+                      return {
+                        id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        apparatus: targetApp,
+                        compartment: targetComp,
+                        name: d.name,
+                        qty: d.qty,
+                        par: d.par,
+                        unitExpirations: slots,
+                        expirationDate: getEarliestExpirationDate({ qty: d.qty, unitExpirations: slots }),
+                        notes: photoSrc ? 'Logged from photo' : '',
+                      };
+                    }),
                     targetApp
                   )
                 }
@@ -1846,11 +2122,20 @@
     function OfficerModal({ items, settings, onUpdateEmail, onClose, onToast }) {
       const [email, setEmail] = useState(settings.supplyOfficerEmail || '');
       const alerts = items.filter(
-        (i) => ['expired', 'expiring'].includes(getExpStatus(i.expirationDate, settings.warningDays)) || i.qty < i.par
+        (i) => ['expired', 'expiring'].includes(getItemExpStatus(i, settings.warningDays)) || i.qty < i.par
       );
       const summary = alerts.length
         ? alerts
-            .map((i) => `• [${i.apparatus} - ${i.compartment}] ${i.name} — Qty ${i.qty}/${i.par}${i.expirationDate ? ` (Exp: ${i.expirationDate})` : ''}`)
+            .map((i) => {
+              const unitDates = getActiveUnitDates(i).filter(Boolean);
+              const expDetail =
+                unitDates.length > 1
+                  ? ` (Unit Exps: ${unitDates.map((d, idx) => `#${idx + 1} ${d}`).join(', ')})`
+                  : unitDates.length === 1
+                    ? ` (Exp: ${unitDates[0]})`
+                    : '';
+              return `• [${i.apparatus} - ${i.compartment}] ${i.name} — Qty ${i.qty}/${i.par}${expDetail}`;
+            })
             .join('\n')
         : 'All tracked supplies are currently within par and expiration thresholds.';
 
@@ -1925,7 +2210,7 @@
               </div>
               <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
                 <button type="button" onClick={onClear} className="px-3 py-2 rounded-xl text-xs font-bold bg-red-950 text-red-300 border border-red-800">Clear All Items</button>
-                <button type="button" onClick={onRestore} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">Restore Medical Bag Baseline</button>
+                <button type="button" onClick={onRestore} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">Restore Baseline Inventory</button>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200">Cancel</button>
