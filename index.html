@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,7 +39,7 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect, useMemo, useRef } = React;
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // ========================================================================
     // BUILT-IN SUPABASE CLOUD SYNC CONFIGURATION
@@ -49,12 +48,6 @@
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
     const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v8';
     const STATION_IDS = ['Stn 1 Supply', 'Stn 2 Supply'];
-
-    function isStationLowOrRestockSoon(item, warningDays = 30) {
-      if (!STATION_IDS.includes(item.apparatus)) return false;
-      const st = getItemExpStatus(item, warningDays);
-      return item.qty <= item.par || st === 'expired' || st === 'expiring';
-    }
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
     const SIGNAL_MOUNTAIN_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
@@ -116,6 +109,9 @@
       } catch {}
     })();
 
+    // ========================================================================
+    // ICONS
+    // ========================================================================
     function Icon({ className = 'w-4 h-4', path }) {
       return (
         <svg
@@ -220,21 +216,6 @@
       />
     );
 
-    const ShareIcon = ({ className }) => (
-      <Icon
-        className={className}
-        path={
-          <>
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
-            <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
-          </>
-        }
-      />
-    );
-
     const CloseIcon = ({ className }) => (
       <Icon className={className} path={<path d="M18 6 6 18M6 6l12 12" />} />
     );
@@ -320,6 +301,36 @@
           <>
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
+          </>
+        }
+      />
+    );
+
+    const RefreshIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </>
+        }
+      />
+    );
+
+    const ClipboardListIcon = ({ className }) => (
+      <Icon
+        className={className}
+        path={
+          <>
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            <path d="M12 11h4" />
+            <path d="M12 16h4" />
+            <path d="M8 11h.01" />
+            <path d="M8 16h.01" />
           </>
         }
       />
@@ -417,6 +428,12 @@
       if (hasExpiring) return 'expiring';
       if (hasPending) return 'pending';
       return 'ok';
+    }
+
+    function isStationLowOrRestockSoon(item, warningDays = 30) {
+      if (!STATION_IDS.includes(item.apparatus)) return false;
+      const st = getItemExpStatus(item, warningDays);
+      return item.qty <= item.par || st === 'expired' || st === 'expiring';
     }
 
     function getItemBadge(item, warningDays = 30) {
@@ -885,6 +902,24 @@
       return true;
     }
 
+    function copyTextSafely(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(textarea);
+      return ok;
+    }
+
     // ========================================================================
     // MAIN APP
     // ========================================================================
@@ -920,7 +955,103 @@
       const isRemoteApplyRef = useRef(false);
 
       const supabaseRest = useMemo(() => {
-// ... existing code ... -->
+        const cleanUrl = DEFAULT_SUPABASE_URL.replace(/\/+$/, '');
+        const key = DEFAULT_SUPABASE_KEY;
+        if (!cleanUrl || !key) return null;
+
+        const baseHeaders = {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+        };
+
+        return {
+          async selectAll() {
+            const res = await fetch(`${cleanUrl}/rest/v1/medtrack_items?select=*`, {
+              headers: baseHeaders,
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          },
+          async upsertRows(rows) {
+            if (!rows.length) return;
+            const res = await fetch(`${cleanUrl}/rest/v1/medtrack_items?on_conflict=id`, {
+              method: 'POST',
+              headers: {
+                ...baseHeaders,
+                Prefer: 'resolution=merge-duplicates,return=minimal',
+              },
+              body: JSON.stringify(rows),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          },
+          async deleteRow(id) {
+            const res = await fetch(
+              `${cleanUrl}/rest/v1/medtrack_items?id=eq.${encodeURIComponent(id)}`,
+              {
+                method: 'DELETE',
+                headers: baseHeaders,
+              }
+            );
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          },
+        };
+      }, []);
+
+      const [selectedApparatus, setSelectedApparatus] = useState('E1');
+      const [selectedCompartment, setSelectedCompartment] = useState('Medical Bag');
+      const [statusFilter, setStatusFilter] = useState('all');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [showAddModal, setShowAddModal] = useState(false);
+      const [editingItem, setEditingItem] = useState(null);
+      const [expItem, setExpItem] = useState(null);
+      const [showScanModal, setShowScanModal] = useState(false);
+      const [showOfficerModal, setShowOfficerModal] = useState(false);
+      const [showStationRestockModal, setShowStationRestockModal] = useState(false);
+      const [showSettingsModal, setShowSettingsModal] = useState(false);
+      const [toast, setToast] = useState(null);
+
+      const showNotice = useCallback((msg, tone = 'info') => {
+        setToast({ msg, tone });
+      }, []);
+
+      const pullFromCloud = useCallback(async (notifyOnSuccess = false) => {
+        if (!supabaseRest) {
+          setCloudStatus('offline');
+          return;
+        }
+        setCloudStatus('syncing');
+        try {
+          const existing = await supabaseRest.selectAll();
+          if (Array.isArray(existing) && existing.length > 0) {
+            const cloudItems = existing
+              .map((row) => row.data)
+              .filter(Boolean)
+              .map((it) => ({
+                ...it,
+                unitExpirations: normalizeUnitExpirations(it),
+              }));
+            isRemoteApplyRef.current = true;
+            setItems(cloudItems);
+            try {
+              localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(cloudItems));
+            } catch {}
+          }
+          setCloudError('');
+          setCloudStatus('synced');
+          if (notifyOnSuccess) {
+            showNotice('Synced latest inventory from cloud');
+          }
+        } catch (err) {
+          setCloudStatus('offline');
+          setCloudError(err?.message || 'Cloud error');
+          if (notifyOnSuccess) {
+            showNotice('Unable to reach cloud — working offline', 'warning');
+          }
+        }
+      }, [supabaseRest, showNotice]);
+
+      // Initial startup cloud pull + auto-sync when switching back to the tab
       useEffect(() => {
         if (!supabaseRest) {
           setCloudStatus('offline');
@@ -974,5 +1105,2049 @@
         };
       }, [supabaseRest, pullFromCloud]);
 
+      // Save locally & push local edits to Supabase
       useEffect(() => {
-// ... existing code ... -->
+        try {
+          localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(items));
+        } catch {}
+
+        if (!supabaseRest || !hasPulledInitialRef.current) return;
+        if (isRemoteApplyRef.current) {
+          isRemoteApplyRef.current = false;
+          return;
+        }
+
+        const timer = setTimeout(async () => {
+          try {
+            setCloudStatus('syncing');
+            const rows = items.map((it) => ({
+              id: it.id,
+              data: it,
+              updated_at: new Date().toISOString(),
+            }));
+            await supabaseRest.upsertRows(rows);
+            setCloudError('');
+            setCloudStatus('synced');
+          } catch (err) {
+            setCloudStatus('offline');
+            setCloudError(err?.message || 'Sync error');
+          }
+        }, 400);
+
+        return () => clearTimeout(timer);
+      }, [items, supabaseRest]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('smfd_medtrack_live_settings_v1', JSON.stringify(settings));
+        } catch {}
+      }, [settings]);
+
+      useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 3200);
+        return () => clearTimeout(t);
+      }, [toast]);
+
+      const currentApparatus = useMemo(
+        () => APPARATUS_LIST.find((a) => a.id === selectedApparatus) || APPARATUS_LIST[0],
+        [selectedApparatus]
+      );
+
+      useEffect(() => {
+        if (!currentApparatus.compartments.includes(selectedCompartment)) {
+          setSelectedCompartment(currentApparatus.compartments[0]);
+        }
+      }, [currentApparatus, selectedCompartment]);
+
+      const apparatusDots = useMemo(() => {
+        const map = {};
+        for (const a of APPARATUS_LIST) {
+          const list = items.filter((i) => i.apparatus === a.id);
+          let hasExp = false;
+          let hasSoon = false;
+          let hasLow = false;
+          let hasPending = false;
+          for (const it of list) {
+            const st = getItemExpStatus(it, settings.warningDays);
+            if (st === 'expired') hasExp = true;
+            else if (st === 'expiring') hasSoon = true;
+            else if (st === 'pending') hasPending = true;
+            if (it.qty < it.par) hasLow = true;
+          }
+          map[a.id] = {
+            count: list.length,
+            dot: hasExp
+              ? 'bg-red-500 animate-pulse'
+              : hasSoon
+                ? 'bg-amber-400'
+                : hasLow
+                  ? 'bg-orange-400'
+                  : hasPending
+                    ? 'bg-sky-400'
+                    : null,
+          };
+        }
+        return map;
+      }, [items, settings.warningDays]);
+
+      const globalCounts = useMemo(() => {
+        let expired = 0;
+        let expiring = 0;
+        let pending = 0;
+        let low = 0;
+        let stnRestock = 0;
+        for (const it of items) {
+          const st = getItemExpStatus(it, settings.warningDays);
+          if (st === 'expired') expired += 1;
+          else if (st === 'expiring') expiring += 1;
+          else if (st === 'pending') pending += 1;
+          if (it.qty < it.par) low += 1;
+          if (isStationLowOrRestockSoon(it, settings.warningDays)) stnRestock += 1;
+        }
+        return {
+          expired,
+          expiring,
+          pending,
+          low,
+          stnRestock,
+          alerts: expired + expiring + low,
+        };
+      }, [items, settings.warningDays]);
+
+      const visibleItems = useMemo(() => {
+        return items.filter((it) => {
+          if (it.apparatus !== selectedApparatus) return false;
+          if (currentApparatus.type === 'apparatus' || selectedCompartment !== 'All Stock') {
+            if (it.compartment !== selectedCompartment) return false;
+          }
+          const st = getItemExpStatus(it, settings.warningDays);
+          const isLow = it.qty < it.par;
+          if (statusFilter === 'expired' && st !== 'expired') return false;
+          if (statusFilter === 'expiring' && st !== 'expiring') return false;
+          if (statusFilter === 'pending' && st !== 'pending') return false;
+          if (statusFilter === 'low' && !isLow) return false;
+          if (statusFilter === 'alerts' && st !== 'expired' && st !== 'expiring' && !isLow) return false;
+
+          if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            if (
+              !it.name.toLowerCase().includes(q) &&
+              !(it.notes || '').toLowerCase().includes(q)
+            ) {
+              return false;
+            }
+          }
+          return true;
+        });
+      }, [items, selectedApparatus, currentApparatus, selectedCompartment, statusFilter, searchQuery, settings.warningDays]);
+
+      const adjustQty = (id, delta) => {
+        setItems((prev) =>
+          prev.map((it) => {
+            if (it.id !== id) return it;
+            const nextQty = Math.max(0, it.qty + delta);
+            const nextSlots = normalizeUnitExpirations({ ...it, qty: nextQty });
+            const nextEarliest = getEarliestExpirationDate({
+              ...it,
+              qty: nextQty,
+              unitExpirations: nextSlots,
+            });
+            return {
+              ...it,
+              qty: nextQty,
+              unitExpirations: nextSlots,
+              expirationDate: nextEarliest,
+            };
+          })
+        );
+      };
+
+      const saveItem = (data) => {
+        const cleanQty = Math.max(0, Number(data.qty) || 0);
+        const cleanPar = Math.max(1, Number(data.par) || 1);
+        const cleanSlots = normalizeUnitExpirations({
+          qty: cleanQty,
+          par: cleanPar,
+          unitExpirations: data.unitExpirations,
+          expirationDate: data.expirationDate,
+        });
+        const earliest = getEarliestExpirationDate({
+          qty: cleanQty,
+          par: cleanPar,
+          unitExpirations: cleanSlots,
+          expirationDate: data.expirationDate,
+        });
+
+        if (editingItem) {
+          setItems((prev) =>
+            prev.map((it) =>
+              it.id === editingItem.id
+                ? {
+                    ...it,
+                    ...data,
+                    name: data.name.trim(),
+                    qty: cleanQty,
+                    par: cleanPar,
+                    unitExpirations: cleanSlots,
+                    expirationDate: earliest,
+                  }
+                : it
+            )
+          );
+          setEditingItem(null);
+          setShowAddModal(false);
+          showNotice(`Updated ${data.name.trim()}`);
+          return;
+        }
+        const created = {
+          id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          apparatus: data.apparatus || selectedApparatus,
+          compartment: data.compartment || selectedCompartment,
+          name: data.name.trim(),
+          qty: cleanQty,
+          par: cleanPar,
+          expirationDate: earliest,
+          unitExpirations: cleanSlots,
+          notes: (data.notes || '').trim(),
+        };
+        setItems((prev) => [created, ...prev]);
+        setShowAddModal(false);
+        showNotice(`Added ${created.name}`);
+      };
+
+      const deleteItem = (id, name) => {
+        setItems((prev) => prev.filter((it) => it.id !== id));
+        if (supabaseRest) {
+          supabaseRest.deleteRow(id).catch(() => {});
+        }
+        setEditingItem(null);
+        setShowAddModal(false);
+        showNotice(`Removed ${name}`, 'warning');
+      };
+
+      const updateStockAndExp = (id, qty, unitExpirations, notes) => {
+        setItems((prev) =>
+          prev.map((it) => {
+            if (it.id !== id) return it;
+            const cleanQty = Math.max(0, Number(qty) || 0);
+            const cleanSlots = normalizeUnitExpirations({
+              ...it,
+              qty: cleanQty,
+              unitExpirations,
+            });
+            const earliest = getEarliestExpirationDate({
+              ...it,
+              qty: cleanQty,
+              unitExpirations: cleanSlots,
+            });
+            return {
+              ...it,
+              qty: cleanQty,
+              unitExpirations: cleanSlots,
+              expirationDate: earliest,
+              notes,
+            };
+          })
+        );
+        setExpItem(null);
+        showNotice('Updated stock & expiration dates');
+      };
+
+      const quickFillStationPar = (id) => {
+        setItems((prev) =>
+          prev.map((it) => {
+            if (it.id !== id) return it;
+            const nextQty = Math.max(it.par, it.qty + 1);
+            const nextSlots = normalizeUnitExpirations({ ...it, qty: nextQty });
+            return {
+              ...it,
+              qty: nextQty,
+              unitExpirations: nextSlots,
+              expirationDate: getEarliestExpirationDate({
+                ...it,
+                qty: nextQty,
+                unitExpirations: nextSlots,
+              }),
+            };
+          })
+        );
+        showNotice('Restocked station supply item');
+      };
+
+      const bulkImport = (drafts, targetApp) => {
+        const added = drafts.map((d, i) => {
+          const cleanQty = Math.max(1, Number(d.qty) || 1);
+          const cleanPar = Math.max(1, Number(d.par) || cleanQty);
+          const slots = normalizeUnitExpirations({
+            qty: cleanQty,
+            par: cleanPar,
+            unitExpirations: d.unitExpirations,
+            expirationDate: d.expirationDate,
+          });
+          return {
+            id: `imp-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+            apparatus: targetApp,
+            compartment:
+              d.compartment || (targetApp.includes('Supply') ? 'General Stock' : 'Medical Bag'),
+            name: d.name.trim(),
+            qty: cleanQty,
+            par: cleanPar,
+            expirationDate: getEarliestExpirationDate({
+              qty: cleanQty,
+              par: cleanPar,
+              unitExpirations: slots,
+              expirationDate: d.expirationDate,
+            }),
+            unitExpirations: slots,
+            notes: (d.notes || '').trim(),
+          };
+        });
+        setItems((prev) => [...added, ...prev]);
+        setSelectedApparatus(targetApp);
+        setShowScanModal(false);
+        showNotice(`Imported ${added.length} item${added.length === 1 ? '' : 's'}`);
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col pb-24">
+          {/* HEADER */}
+          <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
+            <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+              <SmfdMedTrackLogo className="w-11 h-11 sm:w-12 sm:h-12" />
+
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => pullFromCloud(true)}
+                  title={cloudError ? `Offline (${cloudError}) — Tap to retry sync` : 'Tap to sync from cloud'}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border transition ${
+                    cloudStatus === 'synced'
+                      ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60 hover:bg-emerald-900/60'
+                      : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+                        ? 'bg-sky-950/70 text-sky-300 border-sky-700/60'
+                        : 'bg-amber-950/70 text-amber-300 border-amber-700/60'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      cloudStatus === 'synced'
+                        ? 'bg-emerald-400'
+                        : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+                          ? 'bg-sky-400 animate-pulse'
+                          : 'bg-amber-400'
+                    }`}
+                  />
+                  <span>
+                    {cloudStatus === 'synced'
+                      ? 'Synced'
+                      : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+                        ? 'Syncing'
+                        : 'Offline'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowStationRestockModal(true)}
+                  title="Station Supply Rooms — Running Low / Need to Restock Soon"
+                  className="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-200 transition"
+                >
+                  <ClipboardListIcon className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span className="hidden md:inline">Stn Restock</span>
+                  <span className="md:hidden">Stn</span>
+                  {globalCounts.stnRestock > 0 && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-black rounded-full bg-amber-400 text-slate-950 leading-none">
+                      {globalCounts.stnRestock}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowOfficerModal(true)}
+                  className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-950/50 transition"
+                >
+                  <BellIcon className="w-4 h-4" />
+                  <span>Alerts</span>
+                  {globalCounts.alerts > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.5 text-[11px] font-black rounded-full bg-white text-red-700 leading-none">
+                      {globalCounts.alerts}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(true)}
+                  aria-label="Settings"
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+                >
+                  <SettingsIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* TOAST */}
+          {toast && (
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none">
+              <div
+                className={`px-4 py-2.5 rounded-xl shadow-2xl border text-xs sm:text-sm font-semibold text-center ${
+                  toast.tone === 'warning'
+                    ? 'bg-amber-950/95 border-amber-600/70 text-amber-200'
+                    : 'bg-slate-900/95 border-slate-600/80 text-white'
+                }`}
+              >
+                {toast.msg}
+              </div>
+            </div>
+          )}
+
+          {/* RIG & SUPPLY CLOSET SELECTOR */}
+          <section className="bg-slate-900/60 border-b border-slate-800/90 px-3 sm:px-5 py-3">
+            <div className="max-w-5xl mx-auto space-y-3">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {APPARATUS_LIST.map((app) => {
+                  const active = app.id === selectedApparatus;
+                  const info = apparatusDots[app.id] || {};
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => setSelectedApparatus(app.id)}
+                      className={`p-2.5 rounded-xl border text-left transition ${
+                        active
+                          ? 'bg-red-600/20 border-red-500 text-white shadow-md shadow-red-950/40'
+                          : 'bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        {app.type === 'closet' ? (
+                          <WarehouseIcon
+                            className={`w-4 h-4 ${active ? 'text-red-400' : 'text-slate-400'}`}
+                          />
+                        ) : (
+                          <TruckIcon
+                            className={`w-4 h-4 ${active ? 'text-red-400' : 'text-slate-400'}`}
+                          />
+                        )}
+                        {info.dot && <span className={`w-2.5 h-2.5 rounded-full ${info.dot}`} />}
+                      </div>
+                      <div className="text-xs sm:text-sm font-extrabold truncate">{app.id}</div>
+                      <div className="text-[10px] text-slate-400">{info.count || 0} items</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                {currentApparatus.compartments.map((comp) => (
+                  <button
+                    key={comp}
+                    type="button"
+                    onClick={() => setSelectedCompartment(comp)}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap border transition ${
+                      selectedCompartment === comp
+                        ? 'bg-slate-100 text-slate-950 border-white'
+                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    {comp}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* SEARCH & FILTERS */}
+          <section className="px-3 sm:px-5 pt-3.5 pb-2">
+            <div className="max-w-5xl mx-auto space-y-2.5">
+              <div className="relative">
+                <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Search ${currentApparatus.name} — ${selectedCompartment}...`}
+                  className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-900 border border-slate-800 focus:border-red-500 focus:outline-none text-sm text-white placeholder-slate-500"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
+                  >
+                    <CloseIcon className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'alerts', label: 'Alerts / Low', count: globalCounts.alerts },
+                  { id: 'expired', label: 'Expired', count: globalCounts.expired },
+                  { id: 'expiring', label: `≤${settings.warningDays}d Exp`, count: globalCounts.expiring },
+                  { id: 'pending', label: 'Needs Exp Date', count: globalCounts.pending },
+                  { id: 'low', label: 'Low Par', count: globalCounts.low },
+                ].map((chip) => {
+                  const active = statusFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setStatusFilter(chip.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border transition ${
+                        active
+                          ? 'bg-red-600 text-white border-red-500'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      {typeof chip.count === 'number' && chip.count > 0 && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                            active ? 'bg-white text-red-700' : 'bg-slate-800 text-slate-200'
+                          }`}
+                        >
+                          {chip.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* INVENTORY LIST */}
+          <main className="flex-1 px-3 sm:px-5 py-2">
+            <div className="max-w-5xl mx-auto">
+              <div className="flex items-center justify-between mb-2.5">
+                <h2 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                  <PackageIcon className="w-4 h-4 text-red-400" />
+                  <span>{currentApparatus.name}</span>
+                  <span className="text-slate-500">•</span>
+                  <span className="text-slate-300 font-semibold">{selectedCompartment}</span>
+                </h2>
+                <span className="text-xs font-semibold text-slate-400">
+                  {visibleItems.length} shown
+                </span>
+              </div>
+
+              {STATION_IDS.includes(selectedApparatus) && (
+                <div className="mb-3 rounded-2xl border border-amber-500/40 bg-amber-950/20 p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ClipboardListIcon className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="text-xs font-bold text-amber-200">
+                      Station Supply Room: {globalCounts.stnRestock} item{globalCounts.stnRestock === 1 ? '' : 's'} running low or expiring soon
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowStationRestockModal(true)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 transition"
+                  >
+                    Open Running Low List
+                  </button>
+                </div>
+              )}
+
+              {visibleItems.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 p-8 text-center space-y-3">
+                  <PackageIcon className="w-10 h-10 text-slate-600 mx-auto" />
+                  <div className="text-base font-bold text-slate-200">
+                    No supplies in this view
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+                    Tap Add Item below to add supplies manually, or tap Scan Photo / List to import a supply sheet.
+                  </p>
+                  {statusFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('all')}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white"
+                    >
+                      Show All Items
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {visibleItems.map((item) => {
+                    const badge = getItemBadge(item, settings.warningDays);
+                    const isLow = item.qty < item.par;
+                    const unitDates = getActiveUnitDates(item);
+
+                    const border =
+                      badge.status === 'expired'
+                        ? 'border-red-500/80 bg-red-950/20'
+                        : badge.status === 'expiring'
+                          ? 'border-amber-500/70 bg-amber-950/15'
+                          : badge.status === 'pending'
+                            ? 'border-sky-500/40 bg-slate-900/90'
+                            : 'border-slate-800 bg-slate-900/90';
+
+                    const badgeStyle =
+                      badge.status === 'expired'
+                        ? 'bg-red-600 text-white'
+                        : badge.status === 'expiring'
+                          ? 'bg-amber-500 text-slate-950'
+                          : badge.status === 'pending'
+                            ? 'bg-sky-950 text-sky-300 border border-sky-700/60'
+                            : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60';
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col justify-between gap-3 ${border}`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm sm:text-base font-extrabold text-white leading-snug">
+                                {item.name}
+                              </h3>
+                              {item.notes && (
+                                <p className="text-xs text-slate-400 mt-0.5">{item.notes}</p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItem(item);
+                                setShowAddModal(true);
+                              }}
+                              aria-label={`Edit ${item.name}`}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                            >
+                              <EditIcon className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setExpItem(item)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black tracking-wide ${badgeStyle}`}
+                            >
+                              <ClockIcon className="w-3 h-3" />
+                              <span>{badge.label}</span>
+                            </button>
+
+                            {isLow && (
+                              <span className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-orange-500/20 text-orange-300 border border-orange-500/40">
+                                LOW PAR
+                              </span>
+                            )}
+                          </div>
+
+                          {unitDates.length > 1 && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {unitDates.map((uDate, uIdx) => {
+                                const uSt = getSingleDateStatus(uDate, settings.warningDays);
+                                const uColor =
+                                  uSt === 'expired'
+                                    ? 'bg-red-950/80 text-red-200 border-red-600/70'
+                                    : uSt === 'expiring'
+                                      ? 'bg-amber-950/80 text-amber-200 border-amber-500/70'
+                                      : uSt === 'ok'
+                                        ? 'bg-emerald-950/60 text-emerald-200 border-emerald-700/60'
+                                        : 'bg-slate-950 text-slate-400 border-slate-700/80';
+                                return (
+                                  <button
+                                    key={uIdx}
+                                    type="button"
+                                    onClick={() => setExpItem(item)}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition hover:opacity-85 ${uColor}`}
+                                  >
+                                    #{uIdx + 1}: {uDate || 'No date'}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => adjustQty(item.id, -1)}
+                              aria-label={`Decrease ${item.name}`}
+                              className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white border border-slate-700"
+                            >
+                              <MinusIcon className="w-4 h-4" />
+                            </button>
+
+                            <div className="min-w-[68px] text-center">
+                              <span
+                                className={`text-lg font-black ${
+                                  isLow ? 'text-orange-400' : 'text-white'
+                                }`}
+                              >
+                                {item.qty}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-400">
+                                {' '}
+                                / {item.par} par
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => adjustQty(item.id, 1)}
+                              aria-label={`Increase ${item.name}`}
+                              className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white border border-slate-700"
+                            >
+                              <PlusIcon className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setExpItem(item)}
+                            className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                          >
+                            {unitDates.length > 1
+                              ? `Set Exp Dates (${unitDates.length})`
+                              : badge.status === 'pending'
+                                ? 'Set Exp Date'
+                                : 'Stock / Exp'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </main>
+
+          {/* BOTTOM ACTION BAR */}
+          <nav className="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-3 py-2.5">
+            <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowScanModal(true)}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+              >
+                <CameraIcon className="w-4 h-4 text-sky-400" />
+                <span>Scan Photo / List</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingItem(null);
+                  setShowAddModal(true);
+                }}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-950/50"
+              >
+                <PlusIcon className="w-4 h-4" />
+                <span>Add Item</span>
+              </button>
+            </div>
+          </nav>
+
+          {/* ADD / EDIT MODAL */}
+          {showAddModal && (
+            <AddEditModal
+              initialItem={editingItem}
+              defaultApparatus={selectedApparatus}
+              defaultCompartment={selectedCompartment}
+              onClose={() => {
+                setShowAddModal(false);
+                setEditingItem(null);
+              }}
+              onSave={saveItem}
+              onDelete={deleteItem}
+            />
+          )}
+
+          {/* STOCK & EXPIRATION MODAL */}
+          {expItem && (
+            <StockExpModal
+              item={expItem}
+              warningDays={settings.warningDays}
+              onClose={() => setExpItem(null)}
+              onConfirm={updateStockAndExp}
+            />
+          )}
+
+          {/* SCAN PHOTO / PASTE LIST MODAL */}
+          {showScanModal && (
+            <ScanListModal
+              defaultApparatus={selectedApparatus}
+              defaultCompartment={selectedCompartment}
+              onClose={() => setShowScanModal(false)}
+              onImport={bulkImport}
+              onNotify={showNotice}
+            />
+          )}
+
+          {/* STATION RESTOCK LIST MODAL */}
+          {showStationRestockModal && (
+            <StationRestockModal
+              items={items}
+              settings={settings}
+              onFillItem={quickFillStationPar}
+              onEditItem={(it) => {
+                setShowStationRestockModal(false);
+                setExpItem(it);
+              }}
+              onJumpToStation={(stnId) => {
+                setSelectedApparatus(stnId);
+                setShowStationRestockModal(false);
+              }}
+              onClose={() => setShowStationRestockModal(false)}
+              onNotify={showNotice}
+            />
+          )}
+
+          {/* SUPPLY OFFICER ALERTS MODAL */}
+          {showOfficerModal && (
+            <OfficerModal
+              items={items}
+              settings={settings}
+              onUpdateEmail={(email) =>
+                setSettings((prev) => ({ ...prev, supplyOfficerEmail: email }))
+              }
+              onClose={() => setShowOfficerModal(false)}
+              onNotify={showNotice}
+            />
+          )}
+
+          {/* SETTINGS MODAL */}
+          {showSettingsModal && (
+            <SettingsModal
+              settings={settings}
+              itemCount={items.length}
+              onSave={(next) => {
+                setSettings(next);
+                setShowSettingsModal(false);
+                showNotice('Settings saved');
+              }}
+              onClearAll={() => {
+                setItems([]);
+                setShowSettingsModal(false);
+                showNotice('Cleared all items — ready for live count', 'warning');
+              }}
+              onRestoreBaseline={() => {
+                setItems(INITIAL_INVENTORY);
+                setShowSettingsModal(false);
+                showNotice('Loaded baseline Medical Bag, Airway Bag & AED inventory');
+              }}
+              onClose={() => setShowSettingsModal(false)}
+            />
+          )}
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // MODALS
+    // ========================================================================
+    function AddEditModal({
+      initialItem,
+      defaultApparatus,
+      defaultCompartment,
+      onClose,
+      onSave,
+      onDelete,
+    }) {
+      const [apparatus, setApparatus] = useState(initialItem?.apparatus || defaultApparatus);
+      const appObj = APPARATUS_LIST.find((a) => a.id === apparatus) || APPARATUS_LIST[0];
+      const [compartment, setCompartment] = useState(
+        initialItem?.compartment ||
+          (appObj.compartments.includes(defaultCompartment)
+            ? defaultCompartment
+            : appObj.compartments[0])
+      );
+      const [name, setName] = useState(initialItem?.name || '');
+      const [qty, setQty] = useState(initialItem?.qty ?? 1);
+      const [par, setPar] = useState(initialItem?.par ?? 1);
+      const [unitExpirations, setUnitExpirations] = useState(() =>
+        normalizeUnitExpirations(
+          initialItem || { qty: 1, par: 1, expirationDate: '', unitExpirations: [''] }
+        )
+      );
+      const [notes, setNotes] = useState(initialItem?.notes || '');
+
+      useEffect(() => {
+        const next = APPARATUS_LIST.find((a) => a.id === apparatus) || APPARATUS_LIST[0];
+        if (!next.compartments.includes(compartment)) {
+          setCompartment(next.compartments[0]);
+        }
+      }, [apparatus, compartment]);
+
+      const slotCount = Math.max(1, Number(par) || Number(qty) || 1);
+
+      useEffect(() => {
+        setUnitExpirations((prev) => {
+          const next = [];
+          for (let i = 0; i < slotCount; i++) {
+            next.push(prev[i] || '');
+          }
+          return next;
+        });
+      }, [slotCount]);
+
+      const updateSlotDate = (idx, val) => {
+        setUnitExpirations((prev) => {
+          const copy = [...prev];
+          copy[idx] = val;
+          return copy;
+        });
+      };
+
+      const applyFirstDateToAll = () => {
+        const first = unitExpirations[0] || '';
+        if (!first) return;
+        setUnitExpirations(Array(slotCount).fill(first));
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        onSave({
+          apparatus,
+          compartment,
+          name,
+          qty: Number(qty),
+          par: Number(par),
+          unitExpirations,
+          expirationDate: unitExpirations.filter(Boolean).sort()[0] || '',
+          notes,
+        });
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">
+                {initialItem ? 'Edit Supply Item' : 'Add Supply Item'}
+              </h3>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Rig / Supply Room
+                  </label>
+                  <select
+                    value={apparatus}
+                    onChange={(e) => setApparatus(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                  >
+                    {APPARATUS_LIST.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Bag / Section
+                  </label>
+                  <select
+                    value={compartment}
+                    onChange={(e) => setCompartment(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                  >
+                    {appObj.compartments.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Item Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., Adult AED Pads, Narcan, 20ga IV Catheter"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Current Qty</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={qty}
+                    onChange={(e) => setQty(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">Par Level</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={par}
+                    onChange={(e) => setPar(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold text-slate-300">
+                    {slotCount > 1
+                      ? `Individual Unit Expiration Dates (${slotCount} units)`
+                      : 'Expiration Date (Optional)'}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {slotCount > 1 && unitExpirations[0] && (
+                      <button
+                        type="button"
+                        onClick={applyFirstDateToAll}
+                        className="text-[11px] font-bold text-emerald-400 hover:underline"
+                      >
+                        Copy #1 to All
+                      </button>
+                    )}
+                    {unitExpirations.some(Boolean) && (
+                      <button
+                        type="button"
+                        onClick={() => setUnitExpirations(Array(slotCount).fill(''))}
+                        className="text-[11px] font-bold text-sky-400 hover:underline"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {slotCount === 1 ? (
+                  <input
+                    type="date"
+                    value={unitExpirations[0] || ''}
+                    onChange={(e) => updateSlotDate(0, e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                  />
+                ) : (
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    {unitExpirations.map((uDate, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2"
+                      >
+                        <span className="text-xs font-extrabold text-slate-300 shrink-0">
+                          Unit #{idx + 1}
+                        </span>
+                        <input
+                          type="date"
+                          value={uDate || ''}
+                          onChange={(e) => updateSlotDate(idx, e.target.value)}
+                          className="flex-1 max-w-[190px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        {uDate ? (
+                          <button
+                            type="button"
+                            onClick={() => updateSlotDate(idx, '')}
+                            className="text-[11px] font-bold text-slate-400 hover:text-white"
+                          >
+                            Clear
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">Pending</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-2">
+                {initialItem ? (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(initialItem.id, initialItem.name)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-red-950/70 text-red-300 border border-red-800/70"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                    <span>Delete</span>
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-red-600 hover:bg-red-500 text-white"
+                  >
+                    {initialItem ? 'Save' : 'Add Item'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function StockExpModal({ item, warningDays, onClose, onConfirm }) {
+      const [qty, setQty] = useState(item.qty);
+      const slotCount = Math.max(1, Number(item.par) || Number(qty) || 1);
+      const [unitExpirations, setUnitExpirations] = useState(() =>
+        normalizeUnitExpirations(item)
+      );
+      const [notes, setNotes] = useState(item.notes || '');
+
+      useEffect(() => {
+        setUnitExpirations((prev) => {
+          const next = [];
+          for (let i = 0; i < slotCount; i++) {
+            next.push(prev[i] || '');
+          }
+          return next;
+        });
+      }, [slotCount]);
+
+      const updateSlot = (idx, value) => {
+        setUnitExpirations((prev) => {
+          const copy = [...prev];
+          copy[idx] = value;
+          return copy;
+        });
+      };
+
+      const copyFirstToAll = () => {
+        const first = unitExpirations[0] || '';
+        if (!first) return;
+        setUnitExpirations(Array(slotCount).fill(first));
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-white">Stock & Expiration Dates</h3>
+                <p className="text-xs text-slate-400">
+                  {item.name} • {item.apparatus} ({item.compartment})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onConfirm(item.id, qty, unitExpirations, notes);
+              }}
+              className="space-y-3.5"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-300">Current Quantity</label>
+                  <button
+                    type="button"
+                    onClick={() => setQty(item.par)}
+                    className="text-[11px] font-bold text-emerald-400 hover:underline"
+                  >
+                    Fill to Par ({item.par})
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300">
+                    {slotCount > 1
+                      ? `Expiration Date per Unit (${slotCount} units)`
+                      : 'Expiration Date'}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {slotCount > 1 && unitExpirations[0] && (
+                      <button
+                        type="button"
+                        onClick={copyFirstToAll}
+                        className="text-[11px] font-bold text-emerald-400 hover:underline"
+                      >
+                        Copy #1 to All
+                      </button>
+                    )}
+                    {unitExpirations.some(Boolean) && (
+                      <button
+                        type="button"
+                        onClick={() => setUnitExpirations(Array(slotCount).fill(''))}
+                        className="text-[11px] font-bold text-sky-400 hover:underline"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {unitExpirations.map((uDate, idx) => {
+                    const st = getSingleDateStatus(uDate, warningDays);
+                    const ringStyle =
+                      st === 'expired'
+                        ? 'border-red-500/80'
+                        : st === 'expiring'
+                          ? 'border-amber-500/80'
+                          : 'border-slate-800';
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center justify-between gap-2 bg-slate-950 border ${ringStyle} rounded-xl px-3 py-2`}
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-xs font-extrabold text-white">
+                            Unit #{idx + 1}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {idx < Number(qty) ? 'In bag' : 'Empty slot'}
+                          </span>
+                        </div>
+                        <input
+                          type="date"
+                          value={uDate || ''}
+                          onChange={(e) => updateSlot(idx, e.target.value)}
+                          className="flex-1 max-w-[185px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        {uDate ? (
+                          <button
+                            type="button"
+                            onClick={() => updateSlot(idx, '')}
+                            className="text-[11px] font-bold text-slate-400 hover:text-white"
+                          >
+                            Clear
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-500">Unset</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function ScanListModal({
+      defaultApparatus,
+      defaultCompartment,
+      onClose,
+      onImport,
+      onNotify,
+    }) {
+      const [targetApp, setTargetApp] = useState(defaultApparatus);
+      const [photoPreview, setPhotoPreview] = useState('');
+      const [text, setText] = useState('');
+      const [drafts, setDrafts] = useState([]);
+      const [isScanning, setIsScanning] = useState(false);
+      const [scanProgress, setScanProgress] = useState(0);
+
+      const handlePhoto = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = String(reader.result || '');
+          setPhotoPreview(dataUrl);
+          if (!window.Tesseract) {
+            onNotify?.('OCR engine still loading — paste or type items below', 'warning');
+            return;
+          }
+          setIsScanning(true);
+          setScanProgress(0);
+          try {
+            const result = await window.Tesseract.recognize(dataUrl, 'eng', {
+              logger: (m) => {
+                if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                  setScanProgress(Math.round(m.progress * 100));
+                }
+              },
+            });
+            const rawOcr = (result?.data?.text || '').trim();
+            const keyItems = extractKeyLabelInfo(rawOcr);
+
+            if (keyItems.length > 0) {
+              const comp = targetApp.includes('Supply') ? 'General Stock' : defaultCompartment;
+              const enriched = keyItems.map((it) => ({ ...it, compartment: comp }));
+              setDrafts(enriched);
+              setText(
+                enriched
+                  .map((it) => `${it.name}${it.expirationDate ? ` (Exp ${it.expirationDate})` : ''}`)
+                  .join('\n')
+              );
+              onNotify?.('Extracted medication name, dose & expiration date');
+            } else {
+              onNotify?.('No clear medication name or expiration date found — enter manually below', 'warning');
+            }
+          } catch {
+            onNotify?.('Could not read text from photo — type or paste items below', 'warning');
+          } finally {
+            setIsScanning(false);
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const handleParse = () => {
+        const comp = targetApp.includes('Supply') ? 'General Stock' : defaultCompartment;
+        const parsed = parseLines(text, comp);
+        setDrafts(parsed);
+        if (!parsed.length) {
+          onNotify?.('No items detected — type one item per line', 'warning');
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Scan Medication Label or Supply List</h3>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  Target Rig / Supply Room
+                </label>
+                <select
+                  value={targetApp}
+                  onChange={(e) => setTargetApp(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                >
+                  {APPARATUS_LIST.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  Scan Label or Sheet Photo
+                </label>
+                <label className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs sm:text-sm font-extrabold text-white cursor-pointer">
+                  <CameraIcon className="w-4 h-4" />
+                  <span>
+                    {isScanning
+                      ? `Reading Label (${scanProgress}%)...`
+                      : photoPreview
+                        ? 'Scan Another Photo'
+                        : 'Take / Pick Photo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhoto}
+                    disabled={isScanning}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {photoPreview && (
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+                <img
+                  src={photoPreview}
+                  alt="Scanned medication label"
+                  className="max-h-40 mx-auto rounded-lg object-contain"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                Detected Key Info or Manual Lines (Name, Dose & Expiration Only)
+              </label>
+              <textarea
+                rows={4}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={'Narcan 4 mg (Exp 2027-07-01)\n(2) 18 GA IV Catheter\n4x4 Gauze x6'}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500"
+              />
+              <div className="flex justify-end mt-2">
+                <button
+                  type="button"
+                  onClick={handleParse}
+                  disabled={isScanning}
+                  className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+                >
+                  Parse Lines
+                </button>
+              </div>
+            </div>
+
+            {drafts.length > 0 && (
+              <div className="space-y-2 border-t border-slate-800 pt-3">
+                <div className="text-xs font-extrabold uppercase text-slate-300">
+                  Review Extracted Item ({drafts.length})
+                </div>
+                <div className="space-y-2 max-h-56 overflow-y-auto">
+                  {drafts.map((d) => (
+                    <div
+                      key={d.id}
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2"
+                    >
+                      <input
+                        type="text"
+                        value={d.name}
+                        onChange={(e) =>
+                          setDrafts((prev) =>
+                            prev.map((x) => (x.id === d.id ? { ...x, name: e.target.value } : x))
+                          )
+                        }
+                        className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        value={d.qty}
+                        onChange={(e) => {
+                          const v = Math.max(1, Number(e.target.value) || 1);
+                          setDrafts((prev) =>
+                            prev.map((x) =>
+                              x.id === d.id
+                                ? {
+                                    ...x,
+                                    qty: v,
+                                    par: v,
+                                    unitExpirations: normalizeUnitExpirations({
+                                      ...x,
+                                      qty: v,
+                                      par: v,
+                                    }),
+                                  }
+                                : x
+                            )
+                          );
+                        }}
+                        className="w-16 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <input
+                        type="date"
+                        value={d.expirationDate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDrafts((prev) =>
+                            prev.map((x) =>
+                              x.id === d.id
+                                ? {
+                                    ...x,
+                                    expirationDate: val,
+                                    unitExpirations: [
+                                      val,
+                                      ...(x.unitExpirations || []).slice(1),
+                                    ],
+                                  }
+                                : x
+                            )
+                          );
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setDrafts((prev) => prev.filter((x) => x.id !== d.id))}
+                        className="p-1.5 text-slate-400 hover:text-red-400"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!drafts.length || isScanning}
+                onClick={() => onImport(drafts, targetApp)}
+                className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white"
+              >
+                Add to Inventory
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function StationRestockModal({
+      items,
+      settings,
+      onFillItem,
+      onEditItem,
+      onJumpToStation,
+      onClose,
+      onNotify,
+    }) {
+      const [stationTab, setStationTab] = useState('ALL');
+
+      const stationItems = useMemo(() => {
+        return items.filter((it) => {
+          if (!STATION_IDS.includes(it.apparatus)) return false;
+          if (stationTab !== 'ALL' && it.apparatus !== stationTab) return false;
+          return isStationLowOrRestockSoon(it, settings.warningDays);
+        });
+      }, [items, stationTab, settings.warningDays]);
+
+      const restockText = useMemo(() => {
+        if (!stationItems.length) {
+          return `${settings.departmentName} — Station 1 & Station 2 Supply Rooms are currently stocked above par with no expiring items.`;
+        }
+        const lines = stationItems.map((it) => {
+          const st = getItemExpStatus(it, settings.warningDays);
+          const earliest = getEarliestExpirationDate(it);
+          const tags = [];
+          if (it.qty === 0) tags.push(`OUT OF STOCK (0/${it.par} par)`);
+          else if (it.qty < it.par) tags.push(`BELOW PAR (${it.qty}/${it.par})`);
+          else if (it.qty === it.par) tags.push(`AT MIN PAR (${it.qty}/${it.par}) — RESTOCK SOON`);
+          if (st === 'expired') tags.push(`EXPIRED (${earliest})`);
+          else if (st === 'expiring') tags.push(`EXPIRING SOON (${earliest})`);
+          return `• [${it.apparatus} - ${it.compartment}] ${it.name} — ${tags.join(' | ')}`;
+        });
+        return [
+          `${settings.departmentName} — Station Inventory Rooms: Running Low / Need to Restock Soon`,
+          `Generated: ${new Date().toLocaleDateString()}`,
+          '',
+          ...lines,
+        ].join('\n');
+      }, [stationItems, settings]);
+
+      const handleCopy = () => {
+        if (copyTextSafely(restockText)) {
+          onNotify?.('Copied Station Restock List');
+        } else {
+          onNotify?.('Unable to copy automatically', 'warning');
+        }
+      };
+
+      const handleEmail = () => {
+        const subject = encodeURIComponent('SMFD Station Inventory — Running Low / Restock Soon List');
+        const body = encodeURIComponent(restockText);
+        const recipient = encodeURIComponent((settings.supplyOfficerEmail || '').trim());
+        window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                  <ClipboardListIcon className="w-5 h-5 text-amber-400" />
+                  <span>Station Supply Rooms — Running Low / Restock Soon</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Tracks Stn 1 Supply & Stn 2 Supply items at or below par, or expiring within {settings.warningDays} days
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'ALL', label: 'Both Stations' },
+                  { id: 'Stn 1 Supply', label: 'Station 1 Supply' },
+                  { id: 'Stn 2 Supply', label: 'Station 2 Supply' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setStationTab(t.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                      stationTab === t.id
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onJumpToStation('Stn 1 Supply')}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                >
+                  Open Stn 1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onJumpToStation('Stn 2 Supply')}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                >
+                  Open Stn 2
+                </button>
+              </div>
+            </div>
+
+            {stationItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/70 p-6 text-center space-y-1.5">
+                <div className="text-sm font-extrabold text-emerald-300">
+                  Station Supply Rooms Look Good
+                </div>
+                <p className="text-xs text-slate-400">
+                  No station supplies are currently running low or expiring soon.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {stationItems.map((it) => {
+                  const st = getItemExpStatus(it, settings.warningDays);
+                  const earliest = getEarliestExpirationDate(it);
+                  const isOut = it.qty === 0;
+                  const isBelow = it.qty < it.par;
+
+                  return (
+                    <div
+                      key={it.id}
+                      className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-slate-800 text-slate-200">
+                            {it.apparatus}
+                          </span>
+                          <span className="text-xs text-slate-400 font-semibold">
+                            {it.compartment}
+                          </span>
+                        </div>
+                        <div className="text-sm font-extrabold text-white">{it.name}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                              isOut
+                                ? 'bg-red-600 text-white'
+                                : isBelow
+                                  ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                  : 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                            }`}
+                          >
+                            {isOut
+                              ? `OUT (0/${it.par} par)`
+                              : isBelow
+                                ? `LOW (${it.qty}/${it.par} par)`
+                                : `AT MIN PAR (${it.qty}/${it.par})`}
+                          </span>
+
+                          {(st === 'expired' || st === 'expiring') && (
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                                st === 'expired'
+                                  ? 'bg-red-600 text-white'
+                                  : 'bg-amber-400 text-slate-950'
+                              }`}
+                            >
+                              {st === 'expired' ? `EXPIRED ${earliest}` : `EXP SOON ${earliest}`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onEditItem(it)}
+                          className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onFillItem(it.id)}
+                          className="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white"
+                        >
+                          + Restock
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+              >
+                <CopyIcon className="w-4 h-4 text-sky-400" />
+                <span>Copy Restock List</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleEmail}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950"
+              >
+                <MailIcon className="w-4 h-4" />
+                <span>Email Restock Order</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function OfficerModal({ items, settings, onUpdateEmail, onClose, onNotify }) {
+      const [email, setEmail] = useState(settings.supplyOfficerEmail || '');
+
+      const flagged = useMemo(
+        () =>
+          items.filter((it) => {
+            const st = getItemExpStatus(it, settings.warningDays);
+            return st === 'expired' || st === 'expiring' || it.qty < it.par;
+          }),
+        [items, settings.warningDays]
+      );
+
+      const report = useMemo(() => {
+        if (!flagged.length) {
+          return `${settings.departmentName} — All tracked supplies are within par and expiration thresholds.`;
+        }
+        const lines = flagged.map((it) => {
+          const st = getItemExpStatus(it, settings.warningDays);
+          const reasons = [];
+          const activeDates = getActiveUnitDates(it);
+          const flaggedUnits = activeDates
+            .map((d, idx) => ({ d, idx, uSt: getSingleDateStatus(d, settings.warningDays) }))
+            .filter((u) => u.uSt === 'expired' || u.uSt === 'expiring');
+
+          if (flaggedUnits.length > 0 && activeDates.length > 1) {
+            const details = flaggedUnits
+              .map(
+                (u) =>
+                  `Unit #${u.idx + 1} ${u.uSt === 'expired' ? 'EXPIRED' : 'EXPIRING'} (${u.d})`
+              )
+              .join(', ');
+            reasons.push(details);
+          } else {
+            const earliest = getEarliestExpirationDate(it);
+            if (st === 'expired') reasons.push(`EXPIRED (${earliest})`);
+            else if (st === 'expiring') reasons.push(`EXPIRING (${earliest})`);
+          }
+
+          if (it.qty < it.par) reasons.push(`QTY ${it.qty}/${it.par} PAR`);
+          return `• [${it.apparatus} - ${it.compartment}] ${it.name} — ${reasons.join(' | ')}`;
+        });
+        return [
+          `${settings.departmentName} — Supply & Expiration Alert`,
+          `Generated: ${new Date().toLocaleDateString()}`,
+          '',
+          ...lines,
+        ].join('\n');
+      }, [flagged, settings]);
+
+      const handleCopy = () => {
+        if (copyTextSafely(report)) {
+          onNotify?.('Copied alert report');
+        } else {
+          onNotify?.('Unable to copy automatically', 'warning');
+        }
+      };
+
+      const handleEmail = () => {
+        onUpdateEmail(email.trim());
+        const subject = encodeURIComponent('SMFD MedTrack Supply & Expiration Alert');
+        const body = encodeURIComponent(report);
+        window.location.href = `mailto:${encodeURIComponent(email.trim())}?subject=${subject}&body=${body}`;
+      };
+
+      const handleICS = () => {
+        if (exportICS(items, settings.warningDays)) {
+          onNotify?.('Downloaded .ICS calendar alerts');
+        } else {
+          onNotify?.('No items have expiration dates yet', 'warning');
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Supply Officer Alerts</h3>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                Supply Officer Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  onUpdateEmail(e.target.value);
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-bold text-slate-300">
+                  Flagged Items ({flagged.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-sky-400 hover:underline"
+                >
+                  <CopyIcon className="w-3.5 h-3.5" />
+                  <span>Copy</span>
+                </button>
+              </div>
+              <pre className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap font-mono max-h-52 overflow-y-auto">
+                {report}
+              </pre>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleICS}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700"
+              >
+                <CalendarIcon className="w-4 h-4 text-amber-400" />
+                <span>Calendar Alerts (.ICS)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleEmail}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-red-600 hover:bg-red-500 text-white"
+              >
+                <MailIcon className="w-4 h-4" />
+                <span>Send Supply Email</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function SettingsModal({
+      settings,
+      itemCount,
+      onSave,
+      onClearAll,
+      onRestoreBaseline,
+      onClose,
+    }) {
+      const [draft, setDraft] = useState(settings);
+
+      return (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-white">Settings</h3>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSave({
+                  ...draft,
+                  warningDays: Math.max(1, Number(draft.warningDays) || 30),
+                });
+              }}
+              className="space-y-3.5"
+            >
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  Expiration Warning Window (Days)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={draft.warningDays}
+                  onChange={(e) => setDraft({ ...draft, warningDays: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  Supply Officer Email
+                </label>
+                <input
+                  type="email"
+                  value={draft.supplyOfficerEmail}
+                  onChange={(e) => setDraft({ ...draft, supplyOfficerEmail: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <div className="text-xs font-bold text-slate-400">
+                  Stored Items: {itemCount}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={onRestoreBaseline}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-sky-950/70 hover:bg-sky-900 text-sky-200 border border-sky-700/70"
+                  >
+                    <RefreshIcon className="w-3.5 h-3.5" />
+                    <span>Restore Baseline Inventory</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClearAll}
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-red-950/70 text-red-300 border border-red-800/70"
+                  >
+                    Clear All Items
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-red-600 text-white"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
