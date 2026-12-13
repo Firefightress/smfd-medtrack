@@ -47,6 +47,16 @@
     const DEFAULT_SUPABASE_URL = 'https://mtwvpqowrfkxeipltrun.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_fyygrWgbJul2MdF_9XyNow_lrbcRJO7';
     const INVENTORY_STORAGE_KEY = 'smfd_medtrack_live_items_v8';
+    const LEGACY_STORAGE_KEYS = [
+      'smfd_medtrack_live_items_v7',
+      'smfd_medtrack_live_items_v6',
+      'smfd_medtrack_live_items_v5',
+      'smfd_medtrack_live_items_v4',
+      'smfd_medtrack_live_items_v3',
+      'smfd_medtrack_live_items_v2',
+      'smfd_medtrack_live_items_v1',
+      'smfd_medtrack_items_v1',
+    ];
     const STATION_IDS = ['Stn 1 Supply', 'Stn 2 Supply'];
 
     // Clean Tri-Star badge mark with an EKG heartbeat line for small header sizes
@@ -361,7 +371,7 @@
     }
 
     // ========================================================================
-    // PER-UNIT EXPIRATION HELPERS
+    // PER-UNIT EXPIRATION HELPERS & DATA MERGE
     // ========================================================================
     function normalizeUnitExpirations(item) {
       const targetLen = Math.max(1, Number(item.par) || Number(item.qty) || 1);
@@ -390,6 +400,67 @@
     function getEarliestExpirationDate(item) {
       const dates = getActiveUnitDates(item).filter(Boolean).sort();
       return dates.length > 0 ? dates[0] : (item.expirationDate || '');
+    }
+
+    function countPopulatedDates(item) {
+      const slots = normalizeUnitExpirations(item);
+      return slots.filter(Boolean).length;
+    }
+
+    function hasAnyLoggedEdits(item) {
+      if (!item) return false;
+      if (countPopulatedDates(item) > 0) return true;
+      if (item.expirationDate) return true;
+      if (item.updatedAt) return true;
+      return false;
+    }
+
+    /**
+     * Safely merges two inventory lists without wiping out logged expiration dates
+     * or newly added items when a fresh baseline or stale cloud copy loads.
+     */
+    function mergeInventoryLists(primaryList, secondaryList) {
+      const map = new Map();
+
+      const makeKey = (it) =>
+        it.id ||
+        `${(it.apparatus || '').toLowerCase()}::${(it.compartment || '').toLowerCase()}::${(it.name || '').toLowerCase()}`;
+
+      for (const raw of secondaryList || []) {
+        if (!raw || !raw.name) continue;
+        const it = { ...raw, unitExpirations: normalizeUnitExpirations(raw) };
+        map.set(makeKey(it), it);
+      }
+
+      for (const raw of primaryList || []) {
+        if (!raw || !raw.name) continue;
+        const incoming = { ...raw, unitExpirations: normalizeUnitExpirations(raw) };
+        const key = makeKey(incoming);
+        const existing = map.get(key);
+
+        if (!existing) {
+          map.set(key, incoming);
+          continue;
+        }
+
+        const inTime = incoming.updatedAt ? Date.parse(incoming.updatedAt) : 0;
+        const exTime = existing.updatedAt ? Date.parse(existing.updatedAt) : 0;
+
+        if (inTime && exTime && inTime !== exTime) {
+          map.set(key, inTime >= exTime ? incoming : existing);
+        } else if (inTime && !exTime) {
+          map.set(key, incoming);
+        } else if (!inTime && exTime) {
+          map.set(key, existing);
+        } else {
+          // Neither has an explicit timestamp: prefer whichever has populated expiration dates
+          const inDates = countPopulatedDates(incoming);
+          const exDates = countPopulatedDates(existing);
+          map.set(key, inDates >= exDates ? incoming : existing);
+        }
+      }
+
+      return Array.from(map.values());
     }
 
     function getDaysUntil(expDate) {
@@ -633,6 +704,47 @@
     };
 
     const INITIAL_INVENTORY = buildInitialInventory();
+
+    /**
+     * Loads the current v8 inventory and automatically recovers any logged
+     * items or expiration dates saved in older localStorage versions (v7..v1).
+     */
+    function loadRecoveredLocalInventory() {
+      let current = [];
+      try {
+        const saved = localStorage.getItem(INVENTORY_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            current = parsed.map((it) => ({
+              ...it,
+              unitExpirations: normalizeUnitExpirations(it),
+            }));
+          }
+        }
+      } catch {}
+
+      let merged = current.length > 0 ? current : INITIAL_INVENTORY;
+      let recoveredCount = 0;
+
+      for (const oldKey of LEGACY_STORAGE_KEYS) {
+        try {
+          const rawOld = localStorage.getItem(oldKey);
+          if (!rawOld) continue;
+          const parsedOld = JSON.parse(rawOld);
+          if (!Array.isArray(parsedOld) || parsedOld.length === 0) continue;
+
+          const datedBefore = merged.filter((it) => countPopulatedDates(it) > 0).length;
+          merged = mergeInventoryLists(merged, parsedOld);
+          const datedAfter = merged.filter((it) => countPopulatedDates(it) > 0).length;
+          if (datedAfter > datedBefore) {
+            recoveredCount += datedAfter - datedBefore;
+          }
+        } catch {}
+      }
+
+      return { items: merged, recoveredCount };
+    }
 
     function normalizeDetectedDate(rawDate) {
       if (!rawDate) return '';
@@ -924,21 +1036,12 @@
     // MAIN APP
     // ========================================================================
     function App() {
-      const [items, setItems] = useState(() => {
-        try {
-          const saved = localStorage.getItem(INVENTORY_STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            return parsed.map((it) => ({
-              ...it,
-              unitExpirations: normalizeUnitExpirations(it),
-            }));
-          }
-          return INITIAL_INVENTORY;
-        } catch {
-          return INITIAL_INVENTORY;
-        }
-      });
+      const initialLoadRef = useRef(null);
+      if (!initialLoadRef.current) {
+        initialLoadRef.current = loadRecoveredLocalInventory();
+      }
+
+      const [items, setItems] = useState(() => initialLoadRef.current.items);
 
       const [settings, setSettings] = useState(() => {
         try {
@@ -1015,6 +1118,14 @@
         setToast({ msg, tone });
       }, []);
 
+      useEffect(() => {
+        if (initialLoadRef.current?.recoveredCount > 0) {
+          showNotice(
+            `Recovered ${initialLoadRef.current.recoveredCount} logged expiration record${initialLoadRef.current.recoveredCount === 1 ? '' : 's'} from device cache`
+          );
+        }
+      }, [showNotice]);
+
       const pullFromCloud = useCallback(async (notifyOnSuccess = false) => {
         if (!supabaseRest) {
           setCloudStatus('offline');
@@ -1031,16 +1142,20 @@
                 ...it,
                 unitExpirations: normalizeUnitExpirations(it),
               }));
-            isRemoteApplyRef.current = true;
-            setItems(cloudItems);
-            try {
-              localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(cloudItems));
-            } catch {}
+
+            setItems((prevLocal) => {
+              const merged = mergeInventoryLists(cloudItems, prevLocal);
+              try {
+                localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(merged));
+              } catch {}
+              isRemoteApplyRef.current = true;
+              return merged;
+            });
           }
           setCloudError('');
           setCloudStatus('synced');
           if (notifyOnSuccess) {
-            showNotice('Synced latest inventory from cloud');
+            showNotice('Synced & merged latest inventory from cloud');
           }
         } catch (err) {
           setCloudStatus('offline');
@@ -1051,7 +1166,7 @@
         }
       }, [supabaseRest, showNotice]);
 
-      // Initial startup cloud pull + auto-sync when switching back to the tab
+      // Initial startup cloud merge + auto-sync when switching back to the tab
       useEffect(() => {
         if (!supabaseRest) {
           setCloudStatus('offline');
@@ -1069,16 +1184,33 @@
                   ...it,
                   unitExpirations: normalizeUnitExpirations(it),
                 }));
-              isRemoteApplyRef.current = true;
-              setItems(cloudItems);
-              try {
-                localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(cloudItems));
-              } catch {}
+
+              let mergedSnapshot = [];
+              setItems((prevLocal) => {
+                mergedSnapshot = mergeInventoryLists(cloudItems, prevLocal);
+                try {
+                  localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(mergedSnapshot));
+                } catch {}
+                isRemoteApplyRef.current = true;
+                return mergedSnapshot;
+              });
+
+              // Push any locally recovered dates up to Supabase so all devices see them
+              const localEditedRows = (mergedSnapshot || [])
+                .filter((it) => hasAnyLoggedEdits(it))
+                .map((it) => ({
+                  id: it.id,
+                  data: it,
+                  updated_at: it.updatedAt || new Date().toISOString(),
+                }));
+              if (localEditedRows.length > 0) {
+                await supabaseRest.upsertRows(localEditedRows);
+              }
             } else {
-              const rows = INITIAL_INVENTORY.map((it) => ({
+              const rows = items.map((it) => ({
                 id: it.id,
                 data: it,
-                updated_at: new Date().toISOString(),
+                updated_at: it.updatedAt || new Date().toISOString(),
               }));
               await supabaseRest.upsertRows(rows);
             }
@@ -1123,7 +1255,7 @@
             const rows = items.map((it) => ({
               id: it.id,
               data: it,
-              updated_at: new Date().toISOString(),
+              updated_at: it.updatedAt || new Date().toISOString(),
             }));
             await supabaseRest.upsertRows(rows);
             setCloudError('');
@@ -1145,7 +1277,7 @@
 
       useEffect(() => {
         if (!toast) return;
-        const t = setTimeout(() => setToast(null), 3200);
+        const t = setTimeout(() => setToast(null), 3600);
         return () => clearTimeout(t);
       }, [toast]);
 
@@ -1243,6 +1375,7 @@
       }, [items, selectedApparatus, currentApparatus, selectedCompartment, statusFilter, searchQuery, settings.warningDays]);
 
       const adjustQty = (id, delta) => {
+        const nowIso = new Date().toISOString();
         setItems((prev) =>
           prev.map((it) => {
             if (it.id !== id) return it;
@@ -1258,12 +1391,14 @@
               qty: nextQty,
               unitExpirations: nextSlots,
               expirationDate: nextEarliest,
+              updatedAt: nowIso,
             };
           })
         );
       };
 
       const saveItem = (data) => {
+        const nowIso = new Date().toISOString();
         const cleanQty = Math.max(0, Number(data.qty) || 0);
         const cleanPar = Math.max(1, Number(data.par) || 1);
         const cleanSlots = normalizeUnitExpirations({
@@ -1291,6 +1426,7 @@
                     par: cleanPar,
                     unitExpirations: cleanSlots,
                     expirationDate: earliest,
+                    updatedAt: nowIso,
                   }
                 : it
             )
@@ -1310,6 +1446,7 @@
           expirationDate: earliest,
           unitExpirations: cleanSlots,
           notes: (data.notes || '').trim(),
+          updatedAt: nowIso,
         };
         setItems((prev) => [created, ...prev]);
         setShowAddModal(false);
@@ -1327,6 +1464,7 @@
       };
 
       const updateStockAndExp = (id, qty, unitExpirations, notes) => {
+        const nowIso = new Date().toISOString();
         setItems((prev) =>
           prev.map((it) => {
             if (it.id !== id) return it;
@@ -1347,6 +1485,7 @@
               unitExpirations: cleanSlots,
               expirationDate: earliest,
               notes,
+              updatedAt: nowIso,
             };
           })
         );
@@ -1355,6 +1494,7 @@
       };
 
       const quickFillStationPar = (id) => {
+        const nowIso = new Date().toISOString();
         setItems((prev) =>
           prev.map((it) => {
             if (it.id !== id) return it;
@@ -1369,6 +1509,7 @@
                 qty: nextQty,
                 unitExpirations: nextSlots,
               }),
+              updatedAt: nowIso,
             };
           })
         );
@@ -1376,6 +1517,7 @@
       };
 
       const bulkImport = (drafts, targetApp) => {
+        const nowIso = new Date().toISOString();
         const added = drafts.map((d, i) => {
           const cleanQty = Math.max(1, Number(d.qty) || 1);
           const cleanPar = Math.max(1, Number(d.par) || cleanQty);
@@ -1401,6 +1543,7 @@
             }),
             unitExpirations: slots,
             notes: (d.notes || '').trim(),
+            updatedAt: nowIso,
           };
         });
         setItems((prev) => [...added, ...prev]);
